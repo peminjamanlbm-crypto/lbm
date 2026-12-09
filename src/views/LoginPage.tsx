@@ -23,7 +23,6 @@ import { resolveAdminPin } from '../lib/adminPin';
 import { DEFAULT_PENGURUS_PIN, resolvePengurusPin } from '../lib/pengurusPin';
 import { setActiveSession, setActiveSesiKasir } from '../lib/storage';
 import { SyncSnapshot } from '../lib/syncStatus';
-import { PWAInstallButton } from '../components/PWAInstallButton';
 
 interface LoginPageProps {
   pengaturan: PengaturanMadrasah;
@@ -200,59 +199,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         <div className="absolute bottom-0 right-0 w-[28rem] h-[28rem] rounded-full bg-teal-300/10 blur-3xl" />
       </div>
 
-      {/* Minimal Top Bar */}
-      <div className="relative z-10 max-w-4xl w-full mx-auto flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={onOpenSyncModal}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl backdrop-blur-md border text-xs font-semibold transition cursor-pointer ${
-            !isOnline || syncSnapshot?.status === 'offline'
-              ? 'bg-amber-500/20 hover:bg-amber-500/28 border-amber-300/35 text-amber-50'
-              : 'bg-white/10 hover:bg-white/16 border-white/15 text-emerald-50'
-          }`}
-          title="Kelola Sinkronisasi & Buat Aplikasi / Database Baru"
-        >
-          {!isOnline || syncSnapshot?.status === 'offline' ? (
-            <>
-              <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
-              <CloudOff className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-            </>
-          ) : syncSnapshot?.status === 'syncing' ? (
-            <RefreshCw className="w-3.5 h-3.5 text-emerald-300 animate-spin shrink-0" />
-          ) : syncSnapshot?.cloudConnected ? (
-            <>
-              <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
-              <Cloud className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-            </>
-          ) : (
-            <>
-              <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
-              <Database className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-            </>
-          )}
-          <span className="truncate max-w-[140px] sm:max-w-[220px]">{activeWorkspaceName}</span>
-          <span className="text-emerald-300/70">·</span>
-          <span className="text-[11px] font-bold whitespace-nowrap">
-            {!isOnline || syncSnapshot?.status === 'offline'
-              ? 'Offline'
-              : syncSnapshot?.status === 'syncing'
-              ? 'Online · Sync...'
-              : syncSnapshot?.cloudConnected
-              ? 'Online · Cloud'
-              : 'Online · Lokal'}
-          </span>
-          {syncSnapshot && syncSnapshot.pendingCount > 0 && (
-            <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-emerald-950 text-[10px] font-bold tabular-nums">
-              {syncSnapshot.pendingCount}
-            </span>
-          )}
-        </button>
-
-        <PWAInstallButton />
-      </div>
-
       {/* Center Content */}
-      <div className="relative z-10 max-w-lg w-full mx-auto my-6 space-y-6">
+      <div className="relative z-10 max-w-lg w-full mx-auto my-auto py-4 space-y-6">
         {/* Institution Header */}
         <div className="flex flex-col items-center text-center gap-3">
           <div className="w-20 h-20 rounded-2xl bg-white/95 p-1.5 shadow-xl border border-white/70 flex items-center justify-center backdrop-blur-md">
@@ -588,6 +536,55 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               </form>
             )}
           </div>
+        </div>
+
+        {/* Centered Workspace & Sync Button (below login card, not above logo) */}
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={onOpenSyncModal}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-2xl backdrop-blur-md border text-xs font-semibold transition cursor-pointer ${
+              !isOnline || syncSnapshot?.status === 'offline'
+                ? 'bg-amber-500/20 hover:bg-amber-500/28 border-amber-300/35 text-amber-50'
+                : 'bg-white/10 hover:bg-white/16 border-white/15 text-emerald-50'
+            }`}
+            title="Kelola Sinkronisasi & Buat Aplikasi / Database Baru"
+          >
+            {!isOnline || syncSnapshot?.status === 'offline' ? (
+              <>
+                <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
+                <CloudOff className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              </>
+            ) : syncSnapshot?.status === 'syncing' ? (
+              <RefreshCw className="w-3.5 h-3.5 text-emerald-300 animate-spin shrink-0" />
+            ) : syncSnapshot?.cloudConnected ? (
+              <>
+                <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                <Cloud className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+              </>
+            ) : (
+              <>
+                <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                <Database className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+              </>
+            )}
+            <span className="truncate max-w-[160px] sm:max-w-[220px]">{activeWorkspaceName}</span>
+            <span className="text-emerald-300/70">·</span>
+            <span className="text-[11px] font-bold whitespace-nowrap">
+              {!isOnline || syncSnapshot?.status === 'offline'
+                ? 'Offline'
+                : syncSnapshot?.status === 'syncing'
+                ? 'Online · Sync...'
+                : syncSnapshot?.cloudConnected
+                ? 'Online · Cloud'
+                : 'Online · Lokal'}
+            </span>
+            {syncSnapshot && syncSnapshot.pendingCount > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-emerald-950 text-[10px] font-bold tabular-nums">
+                {syncSnapshot.pendingCount}
+              </span>
+            )}
+          </button>
         </div>
       </div>
 
