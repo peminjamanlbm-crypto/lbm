@@ -66,7 +66,13 @@ export const setSyncStatus = (status: SyncStatus) => {
 
 if (typeof window !== 'undefined') {
   window.addEventListener('online', () => {
-    updateSyncSnapshot({ status: 'syncing', lastError: null });
+    updateSyncSnapshot({
+      status:
+        currentSnapshot.cloudConnected || currentSnapshot.localServerConnected
+          ? 'connected'
+          : 'local-only',
+      lastError: null,
+    });
   });
   window.addEventListener('offline', () => {
     updateSyncSnapshot({

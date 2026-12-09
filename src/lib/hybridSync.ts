@@ -61,6 +61,7 @@ const BATCH_CHUNK_SIZE = 400;
 let isInitialized = false;
 let isApplyingRemote = false;
 let isFlushing = false;
+let flushEpoch = 0;
 let activeWsId = 'default';
 let knownServerVersion = -1;
 let initialLocalPullDone = false;
@@ -72,6 +73,27 @@ let localServerReachable = false;
 let cloudConnected = false;
 
 const isOnline = () => (typeof navigator === 'undefined' ? true : navigator.onLine);
+
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  if (!isOnline()) {
+    return Promise.reject(new Error('Perangkat offline'));
+  }
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      reject(new Error(message));
+    }, ms);
+    promise.then(
+      (val) => {
+        window.clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        window.clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
 
 const refreshAggregateStatus = (pendingCountOverride?: number) => {
   const pendingCount = pendingCountOverride ?? getPendingSyncCount(activeWsId);
@@ -683,7 +705,13 @@ async function attachFirestoreSync(workspaceId: string, user: User): Promise<voi
 // ---------------- FLUSH OFFLINE OUTBOX WHEN ONLINE ----------------
 
 export async function flushPendingSync(): Promise<void> {
-  if (!isOnline() || isFlushing) return;
+  if (!isOnline()) {
+    isFlushing = false;
+    refreshAggregateStatus();
+    return;
+  }
+  if (isFlushing) return;
+
   const wsId = activeWsId;
   const outbox = getSyncOutbox(wsId);
   const hasAny =
@@ -697,15 +725,19 @@ export async function flushPendingSync(): Promise<void> {
 
   if (!hasAny) {
     await pullLocalServerState(wsId);
+    refreshAggregateStatus();
     return;
   }
 
+  const myEpoch = flushEpoch;
   isFlushing = true;
   refreshAggregateStatus();
 
   try {
     const types: SyncDataType[] = ['pengaturan', 'santri', 'kitab', 'peminjaman'];
     for (const type of types) {
+      if (!isOnline() || myEpoch !== flushEpoch) break;
+
       const needsType =
         outbox.dirty[type] || (type !== 'pengaturan' && outbox.deleted[type].length > 0);
       if (!needsType) continue;
@@ -722,13 +754,21 @@ export async function flushPendingSync(): Promise<void> {
       // 1. Push to local Express server if reachable
       const localOk = await putDataToLocalServer(wsId, type, payload);
 
-      // 2. Push to Cloud Firestore if authenticated
+      // 2. Push to Cloud Firestore if authenticated (bounded timeout so offline IndexedDB never hangs spinner)
       let cloudOk = false;
-      if (currentFirebaseUser && isFirebaseConfigured()) {
+      if (currentFirebaseUser && isFirebaseConfigured() && isOnline() && myEpoch === flushEpoch) {
         try {
-          await ensureCloudWorkspaceDoc(wsId, currentFirebaseUser);
+          await withTimeout(
+            ensureCloudWorkspaceDoc(wsId, currentFirebaseUser),
+            10000,
+            'Timeout koneksi cloud saat sinkronisasi'
+          );
           const deletedIds = type === 'pengaturan' ? [] : outbox.deleted[type];
-          await pushTypeToFirestore(wsId, type, currentFirebaseUser, deletedIds);
+          await withTimeout(
+            pushTypeToFirestore(wsId, type, currentFirebaseUser, deletedIds),
+            12000,
+            'Timeout menyimpan data ke cloud'
+          );
           cloudConnected = true;
           cloudOk = true;
         } catch (err) {
@@ -739,12 +779,14 @@ export async function flushPendingSync(): Promise<void> {
 
       // Clear outbox when synced to Cloud (or to Local Server if Cloud isn't linked yet)
       const cloudRequired = Boolean(currentFirebaseUser && isFirebaseConfigured());
-      if (cloudOk || (!cloudRequired && localOk)) {
+      if (myEpoch === flushEpoch && (cloudOk || (!cloudRequired && localOk))) {
         clearOutboxType(type, wsId);
       }
     }
   } finally {
-    isFlushing = false;
+    if (myEpoch === flushEpoch) {
+      isFlushing = false;
+    }
     refreshAggregateStatus();
   }
 }
@@ -819,26 +861,39 @@ export function initializeHybridSync(): () => void {
     })
   );
 
-  // Auto-sync immediately when internet returns
+  // Auto-sync immediately when internet returns or tab regains focus
   const handleOnline = () => {
     refreshAggregateStatus();
     connectLocalServerSSE(activeWsId);
     if (currentFirebaseUser && isFirebaseConfigured()) {
       void attachFirestoreSync(activeWsId, currentFirebaseUser);
-    } else {
-      void flushPendingSync();
     }
+    void flushPendingSync();
   };
   const handleOffline = () => {
+    flushEpoch += 1;
+    isFlushing = false;
     cloudConnected = false;
     localServerReachable = false;
     refreshAggregateStatus();
   };
+  const handleResumeOnline = () => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    if (isOnline() && getPendingSyncCount(activeWsId) > 0) {
+      void flushPendingSync();
+    } else {
+      refreshAggregateStatus();
+    }
+  };
   window.addEventListener('online', handleOnline);
   window.addEventListener('offline', handleOffline);
+  window.addEventListener('focus', handleResumeOnline);
+  document.addEventListener('visibilitychange', handleResumeOnline);
   unsubs.push(() => {
     window.removeEventListener('online', handleOnline);
     window.removeEventListener('offline', handleOffline);
+    window.removeEventListener('focus', handleResumeOnline);
+    document.removeEventListener('visibilitychange', handleResumeOnline);
   });
 
   // React to workspace switches ("Aplikasi Baru / Database Baru")

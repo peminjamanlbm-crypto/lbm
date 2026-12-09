@@ -63,8 +63,8 @@ import {
   X,
   Key,
   LogOut,
-  Cloud,
   CloudOff,
+  WifiOff,
   RefreshCw,
   Database,
   ChevronDown,
@@ -309,6 +309,9 @@ export default function App() {
       ? currentSession.shiftName || 'Kasir'
       : 'Pengurus';
 
+  const effectiveOffline = !isOnline || syncSnapshot.status === 'offline';
+  const isActivelySyncing = !effectiveOffline && syncSnapshot.status === 'syncing';
+
   return (
     <div className="min-h-screen app-emerald-canvas text-stone-900 flex flex-col font-sans">
       {/* Sleek Single-Row Emerald Glass Header */}
@@ -389,19 +392,38 @@ export default function App() {
                     sound.playBeep();
                     setAccountMenuOpen((prev) => !prev);
                   }}
-                  className="flex items-center gap-2 h-9 px-3 rounded-xl bg-white/10 hover:bg-white/18 border border-white/15 text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap"
-                  title="Akun, Sinkronisasi & Database"
+                  className={`flex items-center gap-2 h-9 px-3 rounded-xl border text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap ${
+                    effectiveOffline
+                      ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-300/40'
+                      : 'bg-white/10 hover:bg-white/18 border-white/15'
+                  }`}
+                  title={
+                    effectiveOffline
+                      ? 'Offline — Data tersimpan di perangkat, otomatis sinkron saat internet tersambung'
+                      : 'Online — Akun, Sinkronisasi & Database'
+                  }
                 >
-                  {!isOnline ? (
-                    <CloudOff className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                  ) : syncSnapshot.status === 'syncing' ? (
-                    <RefreshCw className="w-3.5 h-3.5 text-emerald-300 animate-spin shrink-0" />
+                  {effectiveOffline ? (
+                    <>
+                      <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
+                      <CloudOff className="w-3.5 h-3.5 text-amber-200 shrink-0" />
+                      <span className="text-[11px] font-bold text-amber-100">Offline</span>
+                    </>
+                  ) : isActivelySyncing ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 text-emerald-300 animate-spin shrink-0" />
+                      <span className="text-[11px] font-bold text-emerald-100">Sync...</span>
+                    </>
                   ) : (
-                    <Cloud className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                    <>
+                      <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                      <span className="text-[11px] font-bold text-emerald-100">Online</span>
+                      <span className="hidden md:inline text-emerald-200/70">·</span>
+                      <span className="hidden md:inline truncate max-w-[100px] text-white/95">
+                        {currentSession.userName}
+                      </span>
+                    </>
                   )}
-                  <span className="hidden sm:inline truncate max-w-[110px]">
-                    {currentSession.userName}
-                  </span>
                   {syncSnapshot.pendingCount > 0 && (
                     <span className="px-1.5 rounded-full bg-amber-400 text-emerald-950 text-[10px] font-bold tabular-nums">
                       {syncSnapshot.pendingCount}
@@ -414,8 +436,24 @@ export default function App() {
                   <div className="absolute right-0 mt-2.5 w-72 glass-modal p-3 text-stone-800 space-y-2 z-50 animate-dialog-in">
                     {/* User & Role Header */}
                     <div className="px-3 py-2.5 rounded-2xl bg-emerald-50/75 border border-emerald-900/8">
-                      <div className="text-xs font-bold text-stone-900 truncate">
-                        {currentSession.userName}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-xs font-bold text-stone-900 truncate">
+                          {currentSession.userName}
+                        </div>
+                        <span
+                          className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            effectiveOffline
+                              ? 'bg-amber-100 text-amber-900'
+                              : 'bg-emerald-100 text-emerald-900'
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              effectiveOffline ? 'bg-amber-500' : 'bg-emerald-500'
+                            }`}
+                          />
+                          {effectiveOffline ? 'Offline' : 'Online'}
+                        </span>
                       </div>
                       <div className="text-[11px] text-emerald-800 mt-0.5">
                         {roleLabel} · {activeWorkspaceName}
@@ -437,10 +475,12 @@ export default function App() {
                         <span>Sync Cloud & Aplikasi Baru</span>
                       </span>
                       <span className="text-[11px] font-medium text-emerald-700">
-                        {!isOnline
+                        {effectiveOffline
                           ? 'Offline'
+                          : isActivelySyncing
+                          ? 'Sync...'
                           : syncSnapshot.cloudConnected
-                          ? 'Aktif'
+                          ? 'Cloud Aktif'
                           : 'Lokal'}
                       </span>
                     </button>
@@ -670,6 +710,19 @@ export default function App() {
         onWorkspaceChanged={refreshAllState}
       />
 
+      {/* Non-intrusive Offline Mode Notice (Auto-hides when back online) */}
+      {effectiveOffline && (
+        <div className="fixed bottom-4 left-4 z-40 no-print flex items-center gap-2 rounded-xl bg-amber-950/90 text-amber-50 border border-amber-400/35 px-3.5 py-2 text-xs font-semibold shadow-lg backdrop-blur-md">
+          <WifiOff className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+          <span>Mode Offline — Data aman lokal &amp; otomatis sinkron saat online</span>
+          {syncSnapshot.pendingCount > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-emerald-950 text-[10px] font-bold tabular-nums">
+              {syncSnapshot.pendingCount}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Quiet Footer */}
       <footer className="mt-auto py-4 border-t border-emerald-900/10 bg-white/40 backdrop-blur-md text-stone-500 text-xs no-print">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
@@ -678,7 +731,7 @@ export default function App() {
             <span>{pengaturan.pesantren}</span>
           </div>
           <div className="text-stone-400">
-            Offline-First · Thermal POS 58/80mm
+            {effectiveOffline ? 'Offline Mode · Tersimpan Lokal' : 'Online · Offline-First Ready'} · Thermal POS 58/80mm
           </div>
         </div>
       </footer>
