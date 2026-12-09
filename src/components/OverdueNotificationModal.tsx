@@ -171,13 +171,11 @@ export const OverdueNotificationModal: React.FC<OverdueNotificationModalProps> =
             <div className="bg-white rounded-xl border-2 border-stone-300 shadow-md p-6 sm:p-8 space-y-4 max-w-4xl mx-auto font-serif">
               {/* Kop Surat Dokumen */}
               <div className="text-center pb-4 border-b-4 border-double border-stone-900">
-                {pengaturan.logoUrl && (
-                  <img
-                    src={pengaturan.logoUrl}
-                    alt="Logo Madrasah"
-                    className="w-16 h-16 mx-auto object-contain mb-2"
-                  />
-                )}
+                <img
+                  src={pengaturan.logoUrl || '/logo.png'}
+                  alt="Logo Madrasah"
+                  className="w-16 h-16 mx-auto object-contain mb-2"
+                />
                 <div className="text-xs font-sans font-bold tracking-widest text-stone-600 uppercase">
                   {pengaturan.pesantren}
                 </div>
@@ -370,15 +368,13 @@ export const OverdueNotificationModal: React.FC<OverdueNotificationModalProps> =
       <div id="papan-pengumuman-printable" className="print-only">
         {/* Kop Surat Resmi Madrasah & Pesantren */}
         <div style={{ textAlign: 'center', paddingBottom: '10px', borderBottom: '3px double #000', marginBottom: '14px' }}>
-          {pengaturan.logoUrl && (
-            <div style={{ marginBottom: '6px' }}>
-              <img
-                src={pengaturan.logoUrl}
-                alt="Logo Madrasah"
-                style={{ width: '56px', height: '56px', objectFit: 'contain', margin: '0 auto' }}
-              />
-            </div>
-          )}
+          <div style={{ marginBottom: '6px' }}>
+            <img
+              src={pengaturan.logoUrl || '/logo.png'}
+              alt="Logo Madrasah"
+              style={{ width: '56px', height: '56px', objectFit: 'contain', margin: '0 auto' }}
+            />
+          </div>
           <div style={{ fontSize: '11px', fontWeight: 'bold', letterSpacing: '2px', textTransform: 'uppercase', color: '#333' }}>
             {pengaturan.pesantren}
           </div>

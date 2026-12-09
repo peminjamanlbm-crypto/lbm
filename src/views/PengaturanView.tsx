@@ -1,6 +1,23 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { PengaturanMadrasah, ShiftKasir, UserKasir, UserRole } from '../types';
-import { savePengaturan, backupFullDataAsJSON, restoreDataFromJSON, resetToDefaultData } from '../lib/storage';
+import {
+  savePengaturan,
+  backupFullDataAsJSON,
+  restoreDataFromJSON,
+  resetToDefaultData,
+  resetToEmptyDatabase,
+  createNewAppAndDatabase,
+  getPendingSyncCount,
+  subscribeOutboxChanges,
+} from '../lib/storage';
+import {
+  getActiveWorkspace,
+  getWorkspaces,
+  setActiveWorkspaceId,
+  subscribeWorkspaceChanges,
+} from '../lib/workspaces';
+import { flushPendingSync } from '../lib/hybridSync';
+import { FirebaseConfigSection } from '../components/FirebaseConfigSection';
 import { getAdminPin, setAdminPin } from '../lib/adminPin';
 import { DEFAULT_PENGURUS_PIN } from '../lib/pengurusPin';
 import { askConfirm, showAlert } from '../lib/dialogs';
@@ -25,6 +42,8 @@ import {
   Eye,
   EyeOff,
   Lock,
+  Cloud,
+  RefreshCw,
 } from 'lucide-react';
 
 interface PengaturanViewProps {
@@ -59,6 +78,39 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
   const [newKasirUsername, setNewKasirUsername] = useState('');
   const [newKasirPin, setNewKasirPin] = useState('1234');
   const [newKasirRole, setNewKasirRole] = useState<'petugas' | 'kepala_maktabah'>('petugas');
+
+  // New App & Database state
+  const [newAppName, setNewAppName] = useState('');
+  const [newAppDesc, setNewAppDesc] = useState('');
+  const [newAppSeedSample, setNewAppSeedSample] = useState(false);
+  const [workspaces, setWorkspaces] = useState(() => getWorkspaces());
+  const [activeWs, setActiveWs] = useState(() => getActiveWorkspace());
+  const [pendingSyncCount, setPendingSyncCount] = useState(() => getPendingSyncCount());
+  const [isSyncingNow, setIsSyncingNow] = useState(false);
+
+  useEffect(() => {
+    setFormData({
+      ...pengaturan,
+      pinAdmin: pengaturan.pinAdmin || getAdminPin(),
+      pinPengurus: pengaturan.pinPengurus || DEFAULT_PENGURUS_PIN,
+    });
+    setWorkspaces(getWorkspaces());
+    setActiveWs(getActiveWorkspace());
+    setPendingSyncCount(getPendingSyncCount());
+  }, [pengaturan]);
+
+  useEffect(() => {
+    const unsubOutbox = subscribeOutboxChanges((count) => setPendingSyncCount(count));
+    const unsubWs = subscribeWorkspaceChanges(() => {
+      setWorkspaces(getWorkspaces());
+      setActiveWs(getActiveWorkspace());
+      setPendingSyncCount(getPendingSyncCount());
+    });
+    return () => {
+      unsubOutbox();
+      unsubWs();
+    };
+  }, []);
 
   const handleChange = (field: keyof PengaturanMadrasah, value: any) => {
     setFormData((prev) => ({
@@ -117,15 +169,15 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
 
   const handleRemoveLogo = async () => {
     const confirmed = await askConfirm({
-      title: 'Hapus Logo Madrasah',
-      message: 'Logo madrasah akan dihapus dan kembali ke lambang standar. Lanjutkan?',
-      confirmLabel: 'Ya, Hapus Logo',
+      title: 'Kembalikan Logo Resmi',
+      message: 'Logo madrasah akan dikembalikan ke logo resmi bawaan (/logo.png). Lanjutkan?',
+      confirmLabel: 'Ya, Kembalikan',
     });
     if (confirmed) {
-      handleChange('logoUrl', undefined);
+      handleChange('logoUrl', '/logo.png');
       sound.playBeep();
-      showAlert('Logo madrasah dikembalikan ke lambang standar.', {
-        title: 'Logo Dihapus',
+      showAlert('Logo madrasah dikembalikan ke logo resmi bawaan.', {
+        title: 'Logo Dikembalikan',
         variant: 'success',
       });
     }
@@ -283,6 +335,73 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
     }
   };
 
+  const handleResetEmptyDatabase = async () => {
+    const confirmed = await askConfirm({
+      title: 'Kosongkan Database Aktif (Mulai Nol)?',
+      message:
+        'Semua data santri, kitab, dan riwayat peminjaman di database aktif akan dikosongkan menjadi 0 sehingga Anda bisa mulai mengisi data asli dari awal.',
+      confirmLabel: 'Ya, Kosongkan Database',
+      cancelLabel: 'Batal',
+    });
+    if (confirmed) {
+      resetToEmptyDatabase();
+      sound.playSuccess();
+      onRefreshAllData();
+      setPendingSyncCount(getPendingSyncCount());
+      showAlert('Database aktif kini kosong (0 data) dan siap diisi data baru.', {
+        title: 'Database Baru Bersih Siap',
+        variant: 'success',
+      });
+    }
+  };
+
+  const handleCreateNewWorkspace = () => {
+    if (!newAppName.trim()) {
+      showAlert('Masukkan nama aplikasi / madrasah / cabang untuk database baru.', {
+        title: 'Nama Diperlukan',
+        variant: 'warning',
+      });
+      return;
+    }
+    const created = createNewAppAndDatabase({
+      name: newAppName.trim(),
+      description: newAppDesc.trim() || undefined,
+      seedSampleData: newAppSeedSample,
+    });
+    setWorkspaces(getWorkspaces());
+    setActiveWs(created);
+    setNewAppName('');
+    setNewAppDesc('');
+    setPendingSyncCount(getPendingSyncCount());
+    onRefreshAllData();
+    sound.playSuccess();
+    showAlert(
+      `Aplikasi baru "${created.name}" dengan database baru (${created.id}) berhasil dibuat dan diaktifkan.`,
+      { title: 'Aplikasi & Database Baru Aktif', variant: 'success' }
+    );
+  };
+
+  const handleSwitchWorkspace = (id: string) => {
+    setActiveWorkspaceId(id);
+    setWorkspaces(getWorkspaces());
+    setActiveWs(getActiveWorkspace());
+    setPendingSyncCount(getPendingSyncCount());
+    onRefreshAllData();
+    sound.playBeep();
+  };
+
+  const handleSyncNow = async () => {
+    setIsSyncingNow(true);
+    sound.playBeep();
+    try {
+      await flushPendingSync();
+      setPendingSyncCount(getPendingSyncCount());
+      sound.playSuccess();
+    } finally {
+      setIsSyncingNow(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {userRole !== 'admin' && (
@@ -305,13 +424,13 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
       )}
 
       {/* Top Banner */}
-      <div className="bg-white rounded-2xl p-5 shadow-xs border border-stone-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="glass-card p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-base font-bold text-stone-900">
-            Pengaturan Lengkap Sistem LBM MHMTQ
+            Pengaturan Sistem Maktabah
           </h2>
           <p className="text-xs text-stone-500 mt-0.5">
-            Konfigurasi logo lembaga, identitas madrasah, shift kasir, akun petugas, kebijakan ta'zir, dan cadangan data.
+            Logo lembaga, identitas madrasah, shift kasir, kebijakan ta'zir, cadangan data, dan cloud.
           </p>
         </div>
 
@@ -325,7 +444,7 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* SECTION: IMPORT LOGO RESMI MADRASAH */}
-        <div className="bg-white rounded-2xl p-6 shadow-xs border border-stone-200 space-y-4">
+        <div className="glass-card p-6 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-stone-100">
             <div className="flex items-center gap-2">
               <ImageIcon className="w-5 h-5 text-emerald-800" />
@@ -339,14 +458,14 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
               </div>
             </div>
 
-            {formData.logoUrl && (
+            {formData.logoUrl && formData.logoUrl !== '/logo.png' && (
               <button
                 type="button"
                 onClick={handleRemoveLogo}
                 className="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold flex items-center gap-1.5 border border-red-200 transition cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>Hapus Logo</span>
+                <span>Kembalikan Logo Resmi</span>
               </button>
             )}
           </div>
@@ -389,11 +508,7 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
                 <div className="bg-emerald-950 p-2.5 rounded-xl text-center border border-emerald-900">
                   <span className="text-[9px] font-bold text-emerald-300 block mb-1">Header Aplikasi</span>
                   <div className="w-10 h-10 mx-auto rounded-lg bg-white p-1 flex items-center justify-center shadow-xs">
-                    {formData.logoUrl ? (
-                      <img src={formData.logoUrl} alt="Logo" className="max-w-full max-h-full object-contain" />
-                    ) : (
-                      <span className="text-[8px] font-arabic font-bold text-emerald-900">مكتبة</span>
-                    )}
+                    <img src={formData.logoUrl || '/logo.png'} alt="Logo" className="max-w-full max-h-full object-contain" />
                   </div>
                 </div>
 
@@ -401,11 +516,7 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
                 <div className="bg-white p-2.5 rounded-xl text-center border border-stone-300 font-mono">
                   <span className="text-[9px] font-bold text-stone-600 block mb-1">Struk Kasir</span>
                   <div className="w-10 h-10 mx-auto bg-stone-100 p-1 flex items-center justify-center border border-dashed border-stone-300">
-                    {formData.logoUrl ? (
-                      <img src={formData.logoUrl} alt="Logo" className="max-w-full max-h-full object-contain grayscale" />
-                    ) : (
-                      <span className="text-[8px] font-bold">LOGO</span>
-                    )}
+                    <img src={formData.logoUrl || '/logo.png'} alt="Logo" className="max-w-full max-h-full object-contain grayscale" />
                   </div>
                 </div>
 
@@ -413,11 +524,7 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
                 <div className="bg-white p-2.5 rounded-xl text-center border border-stone-300">
                   <span className="text-[9px] font-bold text-stone-600 block mb-1">Kop Laporan PDF</span>
                   <div className="w-10 h-10 mx-auto bg-stone-50 p-1 flex items-center justify-center border border-stone-200">
-                    {formData.logoUrl ? (
-                      <img src={formData.logoUrl} alt="Logo" className="max-w-full max-h-full object-contain" />
-                    ) : (
-                      <span className="text-[8px] font-bold text-stone-700">KOP</span>
-                    )}
+                    <img src={formData.logoUrl || '/logo.png'} alt="Logo" className="max-w-full max-h-full object-contain" />
                   </div>
                 </div>
 
@@ -425,11 +532,7 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
                 <div className="bg-blue-50 p-2.5 rounded-xl text-center border border-blue-200">
                   <span className="text-[9px] font-bold text-blue-800 block mb-1">Kartu Santri</span>
                   <div className="w-10 h-10 mx-auto rounded-full bg-white p-1 flex items-center justify-center border border-blue-300 shadow-xs">
-                    {formData.logoUrl ? (
-                      <img src={formData.logoUrl} alt="Logo" className="max-w-full max-h-full object-contain" />
-                    ) : (
-                      <span className="text-[8px] font-bold text-blue-900">KTA</span>
-                    )}
+                    <img src={formData.logoUrl || '/logo.png'} alt="Logo" className="max-w-full max-h-full object-contain" />
                   </div>
                 </div>
               </div>
@@ -438,7 +541,7 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
         </div>
 
         {/* Section 1: Identitas Madrasah */}
-        <div className="bg-white rounded-2xl p-6 shadow-xs border border-stone-200 space-y-4">
+        <div className="glass-card p-6 space-y-4">
           <div className="flex items-center gap-2 pb-3 border-b border-stone-100">
             <Building className="w-5 h-5 text-emerald-800" />
             <h3 className="text-sm font-bold text-stone-900">
@@ -525,7 +628,7 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
         </div>
 
         {/* Section 2: Pengaturan Shift Kasir */}
-        <div className="bg-white rounded-2xl p-6 shadow-xs border border-stone-200 space-y-4">
+        <div className="glass-card p-6 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-stone-100">
             <div className="flex items-center gap-2">
               <Clock className="w-5 h-5 text-emerald-800" />
@@ -603,7 +706,7 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
         </div>
 
         {/* Section 3: Daftar Akun / Petugas Kasir */}
-        <div className="bg-white rounded-2xl p-6 shadow-xs border border-stone-200 space-y-4">
+        <div className="glass-card p-6 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-stone-100">
             <div className="flex items-center gap-2">
               <UserCheck className="w-5 h-5 text-emerald-800" />
@@ -681,7 +784,7 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
         </div>
 
         {/* Section 4: Kebijakan Peminjaman & Ta'zir */}
-        <div className="bg-white rounded-2xl p-6 shadow-xs border border-stone-200 space-y-4">
+        <div className="glass-card p-6 space-y-4">
           <div className="flex items-center gap-2 pb-3 border-b border-stone-100">
             <Shield className="w-5 h-5 text-emerald-800" />
             <h3 className="text-sm font-bold text-stone-900">
@@ -750,7 +853,7 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
         </div>
 
         {/* Section 5: Format Struk Kasir Printer Thermal */}
-        <div className="bg-white rounded-2xl p-6 shadow-xs border border-stone-200 space-y-4">
+        <div className="glass-card p-6 space-y-4">
           <div className="flex items-center gap-2 pb-3 border-b border-stone-100">
             <Printer className="w-5 h-5 text-emerald-800" />
             <h3 className="text-sm font-bold text-stone-900">
@@ -816,7 +919,7 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
         </div>
 
         {/* Section 6: Keamanan PIN Akses */}
-        <div className="bg-white rounded-2xl p-6 shadow-xs border border-stone-200 space-y-4">
+        <div className="glass-card p-6 space-y-4">
           <div className="flex items-center gap-2 pb-3 border-b border-stone-100">
             <KeyRound className="w-5 h-5 text-emerald-800" />
             <h3 className="text-sm font-bold text-stone-900">
@@ -910,7 +1013,7 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
       </form>
 
       {/* Section 7: Cadangan & Pemulihan Database */}
-      <div className="bg-white rounded-2xl p-6 shadow-xs border border-stone-200 space-y-4">
+      <div className="glass-card p-6 space-y-4">
         <div className="flex items-center gap-2 pb-3 border-b border-stone-100">
           <Database className="w-5 h-5 text-emerald-800" />
           <h3 className="text-sm font-bold text-stone-900">
@@ -979,7 +1082,150 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
             <span>Reset ke Data Contoh Default</span>
           </button>
         </div>
+
+        <div className="pt-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (userRole !== 'admin') {
+                showAlert('Hanya Admin yang dapat mengosongkan database.', {
+                  title: 'Akses Ditolak',
+                  variant: 'warning',
+                });
+                return;
+              }
+              void handleResetEmptyDatabase();
+            }}
+            disabled={userRole !== 'admin'}
+            className="w-full p-3 rounded-xl border border-amber-300 bg-amber-50/70 hover:bg-amber-100 disabled:opacity-50 text-amber-950 text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer"
+          >
+            <Trash2 className="w-4 h-4 text-amber-700" />
+            <span>Mulai Database Bersih (Kosongkan Data Contoh Menjadi 0)</span>
+          </button>
+        </div>
       </div>
+
+      {/* Section 8: Aplikasi Baru dengan Database Baru & Auto-Sync */}
+      <div className="glass-card p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-emerald-900/10 gap-2">
+          <div className="flex items-center gap-2">
+            <Cloud className="w-5 h-5 text-emerald-800" />
+            <div>
+              <h3 className="text-sm font-bold text-stone-900">
+                8. Aplikasi Baru, Database Baru & Sinkronisasi Otomatis
+              </h3>
+              <p className="text-[11px] text-stone-500">
+                Aplikasi berjalan penuh secara lokal tanpa internet, lalu otomatis memperbarui database cloud saat internet tersambung.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void handleSyncNow()}
+            disabled={isSyncingNow}
+            className="px-3.5 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 self-start sm:self-auto"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isSyncingNow ? 'animate-spin' : ''}`} />
+            <span>
+              {isSyncingNow
+                ? 'Menyinkronkan...'
+                : pendingSyncCount > 0
+                ? `Sinkronkan (${pendingSyncCount} Antrean)`
+                : 'Sinkronkan Database Sekarang'}
+            </span>
+          </button>
+        </div>
+
+        {/* Active Workspace Banner */}
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div>
+            <span className="text-emerald-800 font-bold">Aplikasi / Database Aktif:</span>{' '}
+            <strong className="text-emerald-950">{activeWs.name}</strong>{' '}
+            <code className="bg-emerald-100 px-1.5 py-0.5 rounded font-mono text-[10px] text-emerald-900">
+              {activeWs.id}
+            </code>
+          </div>
+          <div className="text-[11px] text-emerald-800">
+            {workspaces.length} database tersimpan di perangkat ini
+          </div>
+        </div>
+
+        {/* Workspace Switcher */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          {workspaces.map((ws) => (
+            <button
+              type="button"
+              key={ws.id}
+              onClick={() => handleSwitchWorkspace(ws.id)}
+              className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                ws.id === activeWs.id
+                  ? 'bg-emerald-900 text-white border-emerald-950 shadow-sm'
+                  : 'bg-stone-50 hover:bg-stone-100 text-stone-800 border-stone-200'
+              }`}
+            >
+              <div className="text-xs font-extrabold truncate">{ws.name}</div>
+              <div
+                className={`text-[10px] font-mono mt-0.5 truncate ${
+                  ws.id === activeWs.id ? 'text-emerald-200' : 'text-stone-500'
+                }`}
+              >
+                ID: {ws.id}
+              </div>
+            </button>
+          ))}
+        </div>
+
+        {/* Create New App & Database Form */}
+        <div className="glass-subtle p-4 space-y-3">
+          <div className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
+            <Plus className="w-4 h-4 text-emerald-700" />
+            <span>Buat Aplikasi Baru dengan Database Baru</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input
+              type="text"
+              value={newAppName}
+              onChange={(e) => setNewAppName(e.target.value)}
+              disabled={userRole !== 'admin'}
+              placeholder="Nama Aplikasi / Madrasah Baru (misal: Maktabah Putri)"
+              className="px-3.5 py-2 text-xs glass-input"
+            />
+            <input
+              type="text"
+              value={newAppDesc}
+              onChange={(e) => setNewAppDesc(e.target.value)}
+              disabled={userRole !== 'admin'}
+              placeholder="Keterangan / Tahun Ajaran (opsional)"
+              className="px-3.5 py-2 text-xs glass-input"
+            />
+          </div>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <label className="flex items-center gap-2 text-xs text-stone-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={newAppSeedSample}
+                onChange={(e) => setNewAppSeedSample(e.target.checked)}
+                disabled={userRole !== 'admin'}
+                className="w-4 h-4 rounded text-emerald-700"
+              />
+              <span>Sertakan data contoh awal (jika tidak dicentang, mulai dengan database 0 / kosong)</span>
+            </label>
+            <button
+              type="button"
+              onClick={handleCreateNewWorkspace}
+              disabled={userRole !== 'admin'}
+              className="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer self-start sm:self-auto whitespace-nowrap"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Buat Aplikasi & Database Baru</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Section 9: Cloud Firebase Configuration */}
+      <FirebaseConfigSection userRole={userRole} />
     </div>
   );
 };

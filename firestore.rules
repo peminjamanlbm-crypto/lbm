@@ -1,56 +1,263 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Default Deny for unspecified paths
+
+    // Global safety net: deny all unspecified paths by default
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // Helper functions
+    // Core primitives
     function isValidId(id) {
-      return id is string && id.size() > 0 && id.size() <= 128;
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
     }
 
     function isSignedIn() {
-      return request.auth != null;
+      return request.auth != null && request.auth.token.email_verified == true;
     }
 
     function isSuperAdmin() {
       return isSignedIn() && (
+        request.auth.token.email == 'peminjamanlbm@gmail.com' ||
         request.auth.token.email == 'syaherkhofsoh@gmail.com'
       );
     }
 
-    // Santri collection - accessible for Maktabah circulation operations
-    match /santri/{santriId} {
-      allow read, write: if isValidId(santriId);
+    function isValidWorkspace(data, workspaceId) {
+      return data.keys().hasAll(['id', 'name', 'ownerUid', 'createdAt'])
+        && data.keys().hasOnly(['id', 'name', 'description', 'ownerUid', 'ownerEmail', 'memberEmails', 'createdAt', 'updatedAt'])
+        && data.id == workspaceId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && (!('description' in data) || (data.description is string && data.description.size() <= 300))
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && (!('ownerEmail' in data) || (data.ownerEmail is string && data.ownerEmail.size() <= 200))
+        && (!('memberEmails' in data) || (data.memberEmails is list && data.memberEmails.size() <= 25 && (data.memberEmails.size() == 0 || data.memberEmails[0] is string)))
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
     }
 
-    // Kitab collection - catalog and stock sync
-    match /kitab/{kitabId} {
-      allow read, write: if isValidId(kitabId);
+    function hasWorkspaceAccess(workspaceId) {
+      let ws = get(/databases/$(database)/documents/workspaces/$(workspaceId)).data;
+      return isSignedIn() && (
+        isSuperAdmin() ||
+        ws.ownerUid == request.auth.uid ||
+        ('memberEmails' in ws && request.auth.token.email in ws.memberEmails)
+      );
     }
 
-    // Peminjaman collection - circulation transactions
-    match /peminjaman/{peminjamanId} {
-      allow read, write: if isValidId(peminjamanId);
+    function isValidSantri(data, santriId) {
+      return data.keys().hasAll(['id', 'kk', 'nama', 'kelas', 'kamar', 'status', 'tglDaftar'])
+        && data.keys().hasOnly(['id', 'nomor', 'kk', 'nama', 'kelas', 'kamar', 'status', 'tglDaftar', 'ownerUid'])
+        && data.id == santriId
+        && (!('nomor' in data) || (data.nomor is number && data.nomor >= 0 && data.nomor <= 1000000))
+        && data.kk is string && data.kk.size() >= 1 && data.kk.size() <= 64
+        && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 160
+        && data.kelas is string && data.kelas.size() >= 1 && data.kelas.size() <= 80
+        && data.kamar is string && data.kamar.size() >= 1 && data.kamar.size() <= 80
+        && data.status in ['aktif', 'nonaktif']
+        && data.tglDaftar is string && data.tglDaftar.size() >= 1 && data.tglDaftar.size() <= 32
+        && (!('ownerUid' in data) || (data.ownerUid is string && data.ownerUid.size() <= 128));
     }
 
-    // Pengaturan madrasah
-    match /pengaturan/{configId} {
-      allow read, write: if isValidId(configId);
+    function isValidKitab(data, kitabId) {
+      return data.keys().hasAll(['id', 'kode', 'nama', 'jilid', 'cetakan', 'kategori', 'totalStok', 'stokTersedia'])
+        && data.keys().hasOnly(['id', 'kode', 'nama', 'namaArab', 'jilid', 'cetakan', 'kategori', 'totalStok', 'stokTersedia', 'rak', 'ownerUid'])
+        && data.id == kitabId
+        && data.kode is string && data.kode.size() >= 1 && data.kode.size() <= 64
+        && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 200
+        && (!('namaArab' in data) || (data.namaArab is string && data.namaArab.size() <= 200))
+        && data.jilid is string && data.jilid.size() <= 64
+        && data.cetakan is string && data.cetakan.size() <= 120
+        && data.kategori is string && data.kategori.size() <= 80
+        && data.totalStok is number && data.totalStok >= 0 && data.totalStok <= 100000
+        && data.stokTersedia is number && data.stokTersedia >= 0 && data.stokTersedia <= 100000
+        && (!('rak' in data) || (data.rak is string && data.rak.size() <= 64))
+        && (!('ownerUid' in data) || (data.ownerUid is string && data.ownerUid.size() <= 128));
     }
 
-    // User profiles & roles
+    function isValidPeminjaman(data, peminjamanId) {
+      return data.keys().hasAll(['id', 'kodeTransaksi', 'santriId', 'santriNama', 'kitabList', 'tglPinjam', 'tglJatuhTempo', 'status', 'dendaTazir', 'petugas'])
+        && data.keys().hasOnly([
+          'id', 'kodeTransaksi', 'santriId', 'santriKk', 'santriNama', 'santriKelas', 'santriKamar',
+          'kitabList', 'tglPinjam', 'tglJatuhTempo', 'tglKembali', 'status', 'catatan',
+          'dendaTazir', 'poinTazir', 'statusDenda', 'petugas', 'shiftNama', 'ownerUid'
+        ])
+        && data.id == peminjamanId
+        && data.kodeTransaksi is string && data.kodeTransaksi.size() >= 1 && data.kodeTransaksi.size() <= 64
+        && data.santriId is string && data.santriId.size() >= 1 && data.santriId.size() <= 128
+        && (!('santriKk' in data) || (data.santriKk is string && data.santriKk.size() <= 64))
+        && data.santriNama is string && data.santriNama.size() >= 1 && data.santriNama.size() <= 160
+        && (!('santriKelas' in data) || (data.santriKelas is string && data.santriKelas.size() <= 80))
+        && (!('santriKamar' in data) || (data.santriKamar is string && data.santriKamar.size() <= 80))
+        && data.kitabList is list && data.kitabList.size() >= 1 && data.kitabList.size() <= 20 && data.kitabList[0] is map
+        && data.tglPinjam is string && data.tglPinjam.size() >= 8 && data.tglPinjam.size() <= 32
+        && data.tglJatuhTempo is string && data.tglJatuhTempo.size() >= 8 && data.tglJatuhTempo.size() <= 32
+        && (!('tglKembali' in data) || (data.tglKembali is string && data.tglKembali.size() <= 32))
+        && data.status in ['dipinjam', 'kembali', 'terlambat']
+        && (!('catatan' in data) || (data.catatan is string && data.catatan.size() <= 500))
+        && data.dendaTazir is number && data.dendaTazir >= 0 && data.dendaTazir <= 100000000
+        && (!('poinTazir' in data) || (data.poinTazir is string && data.poinTazir.size() <= 300))
+        && (!('statusDenda' in data) || data.statusDenda in ['lunas', 'belum', 'bebas'])
+        && data.petugas is string && data.petugas.size() <= 120
+        && (!('shiftNama' in data) || (data.shiftNama is string && data.shiftNama.size() <= 120))
+        && (!('ownerUid' in data) || (data.ownerUid is string && data.ownerUid.size() <= 128));
+    }
+
+    function isValidPengaturan(data) {
+      return data.keys().hasAll(['namaMadrasah', 'pesantren', 'lamaPinjamHari', 'maxPinjamBuku', 'dendaPerHari', 'formatStruk'])
+        && data.keys().hasOnly([
+          'namaMadrasah', 'subJudul', 'subjudul', 'pesantren', 'alamat', 'telepon', 'logoUrl',
+          'namaPetugas', 'lamaPinjamHari', 'maxPinjamBuku', 'dendaPerHari', 'sanksiTazir',
+          'formatStruk', 'receiptPaperSize', 'autoPrintReceipt', 'pesanKakiStruk',
+          'daftarShift', 'daftarKasir', 'pinAdmin', 'pinPengurus', 'ownerUid'
+        ])
+        && data.namaMadrasah is string && data.namaMadrasah.size() >= 1 && data.namaMadrasah.size() <= 160
+        && (!('subJudul' in data) || (data.subJudul is string && data.subJudul.size() <= 200))
+        && (!('subjudul' in data) || (data.subjudul is string && data.subjudul.size() <= 200))
+        && data.pesantren is string && data.pesantren.size() >= 1 && data.pesantren.size() <= 160
+        && (!('alamat' in data) || (data.alamat is string && data.alamat.size() <= 300))
+        && (!('telepon' in data) || (data.telepon is string && data.telepon.size() <= 64))
+        && (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 350000))
+        && (!('namaPetugas' in data) || (data.namaPetugas is string && data.namaPetugas.size() <= 120))
+        && data.lamaPinjamHari is number && data.lamaPinjamHari >= 1 && data.lamaPinjamHari <= 365
+        && data.maxPinjamBuku is number && data.maxPinjamBuku >= 1 && data.maxPinjamBuku <= 50
+        && data.dendaPerHari is number && data.dendaPerHari >= 0 && data.dendaPerHari <= 1000000
+        && (!('sanksiTazir' in data) || (data.sanksiTazir is string && data.sanksiTazir.size() <= 300))
+        && data.formatStruk in ['58mm', '80mm']
+        && (!('receiptPaperSize' in data) || data.receiptPaperSize in ['58mm', '80mm'])
+        && (!('autoPrintReceipt' in data) || data.autoPrintReceipt is bool)
+        && (!('pesanKakiStruk' in data) || (data.pesanKakiStruk is string && data.pesanKakiStruk.size() <= 300))
+        && (!('daftarShift' in data) || (data.daftarShift is list && data.daftarShift.size() <= 30 && (data.daftarShift.size() == 0 || data.daftarShift[0] is map)))
+        && (!('daftarKasir' in data) || (data.daftarKasir is list && data.daftarKasir.size() <= 50 && (data.daftarKasir.size() == 0 || data.daftarKasir[0] is map)))
+        && (!('pinAdmin' in data) || (data.pinAdmin is string && data.pinAdmin.size() <= 16))
+        && (!('pinPengurus' in data) || (data.pinPengurus is string && data.pinPengurus.size() <= 16))
+        && (!('ownerUid' in data) || (data.ownerUid is string && data.ownerUid.size() <= 128));
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'role'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt'])
+        && data.uid == userId
+        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120))
+        && data.role in ['admin', 'kasir', 'pemantau']
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64));
+    }
+
+    // Workspaces (each app/branch database)
+    match /workspaces/{workspaceId} {
+      allow get: if isValidId(workspaceId) && isSignedIn() && (
+        isSuperAdmin() ||
+        existing().ownerUid == request.auth.uid ||
+        ('memberEmails' in existing() && request.auth.token.email in existing().memberEmails)
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        existing().ownerUid == request.auth.uid ||
+        ('memberEmails' in existing() && request.auth.token.email in existing().memberEmails)
+      );
+      allow create: if isValidId(workspaceId) && isSignedIn()
+        && isValidWorkspace(incoming(), workspaceId)
+        && incoming().ownerUid == request.auth.uid;
+      allow update: if isValidId(workspaceId) && isSignedIn()
+        && isValidWorkspace(incoming(), workspaceId)
+        && (isSuperAdmin() || existing().ownerUid == request.auth.uid)
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'memberEmails', 'updatedAt']);
+      allow delete: if isValidId(workspaceId) && isSignedIn()
+        && (isSuperAdmin() || existing().ownerUid == request.auth.uid);
+
+      match /santri/{santriId} {
+        allow get: if isValidId(workspaceId) && isValidId(santriId) && hasWorkspaceAccess(workspaceId);
+        allow list: if isValidId(workspaceId) && hasWorkspaceAccess(workspaceId);
+        allow create: if isValidId(workspaceId) && isValidId(santriId)
+          && isValidSantri(incoming(), santriId)
+          && hasWorkspaceAccess(workspaceId);
+        allow update: if isValidId(workspaceId) && isValidId(santriId)
+          && isValidSantri(incoming(), santriId)
+          && hasWorkspaceAccess(workspaceId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['nomor', 'kk', 'nama', 'kelas', 'kamar', 'status', 'tglDaftar', 'ownerUid']);
+        allow delete: if isValidId(workspaceId) && isValidId(santriId) && hasWorkspaceAccess(workspaceId);
+      }
+
+      match /kitab/{kitabId} {
+        allow get: if isValidId(workspaceId) && isValidId(kitabId) && hasWorkspaceAccess(workspaceId);
+        allow list: if isValidId(workspaceId) && hasWorkspaceAccess(workspaceId);
+        allow create: if isValidId(workspaceId) && isValidId(kitabId)
+          && isValidKitab(incoming(), kitabId)
+          && hasWorkspaceAccess(workspaceId);
+        allow update: if isValidId(workspaceId) && isValidId(kitabId)
+          && isValidKitab(incoming(), kitabId)
+          && hasWorkspaceAccess(workspaceId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['kode', 'nama', 'namaArab', 'jilid', 'cetakan', 'kategori', 'totalStok', 'stokTersedia', 'rak', 'ownerUid']);
+        allow delete: if isValidId(workspaceId) && isValidId(kitabId) && hasWorkspaceAccess(workspaceId);
+      }
+
+      match /peminjaman/{peminjamanId} {
+        allow get: if isValidId(workspaceId) && isValidId(peminjamanId) && hasWorkspaceAccess(workspaceId);
+        allow list: if isValidId(workspaceId) && hasWorkspaceAccess(workspaceId);
+        allow create: if isValidId(workspaceId) && isValidId(peminjamanId)
+          && isValidPeminjaman(incoming(), peminjamanId)
+          && hasWorkspaceAccess(workspaceId);
+        allow update: if isValidId(workspaceId) && isValidId(peminjamanId)
+          && isValidPeminjaman(incoming(), peminjamanId)
+          && hasWorkspaceAccess(workspaceId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'kodeTransaksi', 'santriId', 'santriKk', 'santriNama', 'santriKelas', 'santriKamar',
+            'kitabList', 'tglPinjam', 'tglJatuhTempo', 'tglKembali', 'status', 'catatan',
+            'dendaTazir', 'poinTazir', 'statusDenda', 'petugas', 'shiftNama', 'ownerUid'
+          ]);
+        allow delete: if isValidId(workspaceId) && isValidId(peminjamanId) && hasWorkspaceAccess(workspaceId);
+      }
+
+      match /pengaturan/{configId} {
+        allow get: if isValidId(workspaceId) && isValidId(configId) && hasWorkspaceAccess(workspaceId);
+        allow list: if isValidId(workspaceId) && hasWorkspaceAccess(workspaceId);
+        allow create: if isValidId(workspaceId) && isValidId(configId)
+          && isValidPengaturan(incoming())
+          && hasWorkspaceAccess(workspaceId);
+        allow update: if isValidId(workspaceId) && isValidId(configId)
+          && isValidPengaturan(incoming())
+          && hasWorkspaceAccess(workspaceId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'namaMadrasah', 'subJudul', 'subjudul', 'pesantren', 'alamat', 'telepon', 'logoUrl',
+            'namaPetugas', 'lamaPinjamHari', 'maxPinjamBuku', 'dendaPerHari', 'sanksiTazir',
+            'formatStruk', 'receiptPaperSize', 'autoPrintReceipt', 'pesanKakiStruk',
+            'daftarShift', 'daftarKasir', 'pinAdmin', 'pinPengurus', 'ownerUid'
+          ]);
+        allow delete: if isValidId(workspaceId) && isValidId(configId) && hasWorkspaceAccess(workspaceId);
+      }
+    }
+
+    // User profiles (PII strictly isolated)
     match /users/{userId} {
-      allow read: if true;
-      allow write: if isSignedIn() || isValidId(userId);
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create: if isValidId(userId) && isSignedIn()
+        && isValidUserProfile(incoming(), userId)
+        && request.auth.uid == userId
+        && (isSuperAdmin() || incoming().role in ['kasir', 'pemantau']);
+      allow update: if isValidId(userId) && isSignedIn()
+        && isValidUserProfile(incoming(), userId)
+        && (isSuperAdmin() || (request.auth.uid == userId && incoming().role == existing().role))
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'role']);
+      allow delete: if isValidId(userId) && isSuperAdmin();
     }
 
-    // Connection Test endpoint
+    // Connection test document (authenticated or read-only ping check)
     match /test/{testId} {
-      allow read, write: if true;
+      allow get: if isValidId(testId) && (testId == 'connection' || isSignedIn());
+      allow write: if false;
     }
   }
 }

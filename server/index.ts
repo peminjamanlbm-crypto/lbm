@@ -30,15 +30,30 @@ interface DbState {
   pengaturan: unknown | null;
 }
 
-const state: DbState = {
+const emptyState = (): DbState => ({
   version: 0,
   santri: [],
   kitab: [],
   peminjaman: [],
   pengaturan: null,
-};
+});
+
+const workspaceStates = new Map<string, DbState>();
+const state: DbState = emptyState();
+workspaceStates.set('default', state);
 
 let writeChain: Promise<void> = Promise.resolve();
+
+function normalizeWorkspaceId(raw: unknown): string {
+  if (typeof raw !== 'string') return 'default';
+  const trimmed = raw.trim();
+  if (!trimmed || !/^[a-zA-Z0-9_-]{1,64}$/.test(trimmed)) return 'default';
+  return trimmed;
+}
+
+function getWorkspaceDbFile(workspaceId: string): string {
+  return workspaceId === 'default' ? DB_FILE : path.join(DATA_DIR, `ws-${workspaceId}.json`);
+}
 
 function isServerEmpty(s: DbState): boolean {
   return (
@@ -47,6 +62,30 @@ function isServerEmpty(s: DbState): boolean {
     s.peminjaman.length === 0 &&
     s.pengaturan === null
   );
+}
+
+async function getWorkspaceState(workspaceId: string): Promise<DbState> {
+  const safeId = normalizeWorkspaceId(workspaceId);
+  const existing = workspaceStates.get(safeId);
+  if (existing) return existing;
+
+  const wsState = emptyState();
+  const dbFile = getWorkspaceDbFile(safeId);
+  try {
+    const raw = await fs.readFile(dbFile, 'utf8');
+    const parsed = JSON.parse(raw);
+    wsState.version = Number(parsed.version) || 0;
+    wsState.santri = Array.isArray(parsed.santri) ? parsed.santri : [];
+    wsState.kitab = Array.isArray(parsed.kitab) ? parsed.kitab : [];
+    wsState.peminjaman = Array.isArray(parsed.peminjaman) ? parsed.peminjaman : [];
+    wsState.pengaturan = parsed.pengaturan ?? null;
+  } catch (err: any) {
+    if (err?.code !== 'ENOENT') {
+      console.warn(`[db:${safeId}] read failed, starting empty:`, err?.message || err);
+    }
+  }
+  workspaceStates.set(safeId, wsState);
+  return wsState;
 }
 
 async function loadState(): Promise<void> {
@@ -63,24 +102,27 @@ async function loadState(): Promise<void> {
     if (err?.code !== 'ENOENT') {
       console.warn('[db] read failed, starting empty:', err?.message || err);
     }
-    await persist();
+    await persist('default');
   }
 }
 
-function persist(): Promise<void> {
-  const snapshot = JSON.stringify(state, null, 2);
+function persist(workspaceId: string = 'default'): Promise<void> {
+  const safeId = normalizeWorkspaceId(workspaceId);
+  const targetState = workspaceStates.get(safeId) || state;
+  const dbFile = getWorkspaceDbFile(safeId);
+  const snapshot = JSON.stringify(targetState, null, 2);
   writeChain = writeChain
     .then(async () => {
       await fs.mkdir(DATA_DIR, { recursive: true });
-      const tmpFile = `${DB_FILE}.tmp`;
+      const tmpFile = `${dbFile}.tmp`;
       await fs.writeFile(tmpFile, snapshot, 'utf8');
-      await fs.rename(tmpFile, DB_FILE);
+      await fs.rename(tmpFile, dbFile);
     })
-    .catch((err) => console.error('[db] write error:', err));
+    .catch((err) => console.error(`[db:${safeId}] write error:`, err));
   return writeChain;
 }
 
-const sseClients = new Set<express.Response>();
+const sseClients = new Map<express.Response, string>();
 
 interface PushSubscriptionRecord {
   endpoint: string;
@@ -185,15 +227,19 @@ async function sendLoanPushes(changes: Array<{ kind: 'pinjam' | 'kembali'; loan:
   }
 }
 
-function broadcast(): void {
-  const payload = `event: changed\ndata: ${JSON.stringify({ version: state.version })}\n\n`;
-  for (const client of sseClients) {
-    client.write(payload);
+function broadcast(workspaceId: string = 'default'): void {
+  const safeId = normalizeWorkspaceId(workspaceId);
+  const wsState = workspaceStates.get(safeId) || state;
+  const payload = `event: changed\ndata: ${JSON.stringify({ workspaceId: safeId, version: wsState.version })}\n\n`;
+  for (const [client, clientWs] of sseClients.entries()) {
+    if (clientWs === safeId) {
+      client.write(payload);
+    }
   }
 }
 
 setInterval(() => {
-  for (const client of sseClients) {
+  for (const client of sseClients.keys()) {
     client.write(': ping\n\n');
   }
 }, 25000).unref();
@@ -205,9 +251,11 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, version: state.version });
 });
 
-app.get('/api/state', (_req, res) => {
+app.get('/api/state', async (req, res) => {
+  const wsId = normalizeWorkspaceId(req.query.workspace);
+  const wsState = await getWorkspaceState(wsId);
   res.set('Cache-Control', 'no-store');
-  res.json(state);
+  res.json(wsState);
 });
 
 app.get('/api/push/public-key', (_req, res) => {
@@ -321,6 +369,10 @@ app.get('/api/pwa-icons/status', async (_req, res) => {
 });
 
 app.post('/api/pwa-icons', async (req, res) => {
+  if (req.body?.renderVersion !== 3) {
+    res.json({ ok: true, ignored: 'stale-render-version', version: getPwaIconVersion() });
+    return;
+  }
   const icon192 = parsePngDataUrl(req.body?.icon192);
   const icon512 = parsePngDataUrl(req.body?.icon512);
   const maskable512 = parsePngDataUrl(req.body?.maskable512);
@@ -392,7 +444,9 @@ const sendWebManifest = (_req: express.Request, res: express.Response) => {
 app.get('/manifest.webmanifest', sendWebManifest);
 app.get('/manifest.json', sendWebManifest);
 
-app.get('/api/events', (req, res) => {
+app.get('/api/events', async (req, res) => {
+  const wsId = normalizeWorkspaceId(req.query.workspace);
+  const wsState = await getWorkspaceState(wsId);
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
     'Cache-Control': 'no-cache, no-transform',
@@ -400,14 +454,16 @@ app.get('/api/events', (req, res) => {
     'X-Accel-Buffering': 'no',
   });
   res.flushHeaders?.();
-  res.write(`event: ready\ndata: ${JSON.stringify({ version: state.version })}\n\n`);
-  sseClients.add(res);
+  res.write(`event: ready\ndata: ${JSON.stringify({ workspaceId: wsId, version: wsState.version })}\n\n`);
+  sseClients.set(res, wsId);
   req.on('close', () => {
     sseClients.delete(res);
   });
 });
 
 app.put('/api/data/:type', async (req, res) => {
+  const wsId = normalizeWorkspaceId(req.query.workspace);
+  const wsState = await getWorkspaceState(wsId);
   const type = req.params.type as DataType;
   const body = req.body;
   let loanChanges: Array<{ kind: 'pinjam' | 'kembali'; loan: any }> = [];
@@ -417,47 +473,49 @@ app.put('/api/data/:type', async (req, res) => {
       res.status(400).json({ error: 'pengaturan must be an object' });
       return;
     }
-    state.pengaturan = body;
+    wsState.pengaturan = body;
   } else if (type === 'santri' || type === 'kitab' || type === 'peminjaman') {
     if (!Array.isArray(body)) {
       res.status(400).json({ error: `${type} must be an array` });
       return;
     }
     if (type === 'peminjaman') {
-      loanChanges = computeLoanChanges(state.peminjaman, body);
+      loanChanges = computeLoanChanges(wsState.peminjaman, body);
     }
-    state[type] = body;
+    wsState[type] = body;
   } else {
     res.status(400).json({ error: 'unknown data type' });
     return;
   }
 
-  state.version += 1;
-  await persist();
-  broadcast();
+  wsState.version += 1;
+  await persist(wsId);
+  broadcast(wsId);
   void sendLoanPushes(loanChanges);
-  res.json({ ok: true, version: state.version });
+  res.json({ ok: true, workspaceId: wsId, version: wsState.version });
 });
 
 app.put('/api/seed', async (req, res) => {
-  if (!isServerEmpty(state)) {
-    res.status(409).json({ error: 'server already has data', state });
+  const wsId = normalizeWorkspaceId(req.query.workspace);
+  const wsState = await getWorkspaceState(wsId);
+  if (!isServerEmpty(wsState)) {
+    res.status(409).json({ error: 'server already has data', state: wsState });
     return;
   }
 
   const body = req.body || {};
-  state.santri = Array.isArray(body.santri) ? body.santri : [];
-  state.kitab = Array.isArray(body.kitab) ? body.kitab : [];
-  state.peminjaman = Array.isArray(body.peminjaman) ? body.peminjaman : [];
-  state.pengaturan =
+  wsState.santri = Array.isArray(body.santri) ? body.santri : [];
+  wsState.kitab = Array.isArray(body.kitab) ? body.kitab : [];
+  wsState.peminjaman = Array.isArray(body.peminjaman) ? body.peminjaman : [];
+  wsState.pengaturan =
     body.pengaturan && typeof body.pengaturan === 'object' && !Array.isArray(body.pengaturan)
       ? body.pengaturan
       : null;
-  state.version += 1;
+  wsState.version += 1;
 
-  await persist();
-  broadcast();
-  res.json({ ok: true, version: state.version });
+  await persist(wsId);
+  broadcast(wsId);
+  res.json({ ok: true, workspaceId: wsId, version: wsState.version });
 });
 
 const httpServer = http.createServer(app);

@@ -49,7 +49,7 @@ export const Pagination: React.FC<PaginationProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-3 border-t border-stone-100 bg-stone-50/60 px-4 py-3 text-xs text-stone-600 sm:flex-row sm:items-center sm:justify-between print:hidden">
+    <div className="flex flex-col gap-3 border-t border-emerald-900/10 bg-emerald-950/[0.025] px-5 py-3.5 text-xs text-stone-600 sm:flex-row sm:items-center sm:justify-between print:hidden tabular-nums">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span>
           Menampilkan <strong className="text-stone-800">{startItem}</strong>–

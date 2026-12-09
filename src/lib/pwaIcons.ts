@@ -1,7 +1,7 @@
 const ICON_VERSION_KEY = 'maktabah_pwa_icon_version';
 const ICON_SOURCE_KEY = 'maktabah_pwa_icon_source';
-const ICON_RENDER_VERSION = '2';
-const DEFAULT_ICON = '/icon.svg';
+const ICON_RENDER_VERSION = '3';
+const DEFAULT_ICON = '/logo.png';
 
 interface PwaIconStatus {
   version: string;
@@ -52,17 +52,18 @@ const hashSource = async (value: string): Promise<string> => {
     .slice(0, 10);
 };
 
-const applyIconLinks = (version: string) => {
+const applyIconLinks = (version: string, isCustomLogo = true) => {
   const cacheBuster = version || 'default';
 
-  let iconLink = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+  let iconLink = document.querySelector<HTMLLinkElement>('link[rel="icon"][sizes="192x192"]');
   if (!iconLink) {
     iconLink = document.createElement('link');
     iconLink.rel = 'icon';
+    iconLink.sizes = '192x192';
     document.head.appendChild(iconLink);
   }
   iconLink.type = 'image/png';
-  iconLink.href = `/icons/icon-192.png?v=${cacheBuster}`;
+  iconLink.href = isCustomLogo ? `/icons/icon-192.png?v=${cacheBuster}` : '/icons/icon-192.png';
 
   let touchLink = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
   if (!touchLink) {
@@ -70,15 +71,15 @@ const applyIconLinks = (version: string) => {
     touchLink.rel = 'apple-touch-icon';
     document.head.appendChild(touchLink);
   }
-  touchLink.href = `/icons/icon-192.png?v=${cacheBuster}`;
+  touchLink.href = isCustomLogo ? `/icons/icon-192.png?v=${cacheBuster}` : '/apple-touch-icon.png';
 };
 
 const generateIcons = async (logoUrl?: string) => {
   const image = await loadImage(logoUrl || DEFAULT_ICON);
   return {
-    icon192: renderIcon(image, 192, 0.84, '#ffffff'),
-    icon512: renderIcon(image, 512, 0.84, '#ffffff'),
-    maskable512: renderIcon(image, 512, 0.6, '#ffffff'),
+    icon192: renderIcon(image, 192, 0.86, '#ffffff'),
+    icon512: renderIcon(image, 512, 0.86, '#ffffff'),
+    maskable512: renderIcon(image, 512, 0.72, '#ffffff'),
   };
 };
 
@@ -86,6 +87,12 @@ let syncChain: Promise<void> = Promise.resolve();
 
 const runSync = async (logoUrl?: string) => {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
+
+  const isCustomLogo = Boolean(logoUrl && logoUrl !== DEFAULT_ICON);
+  if (!isCustomLogo) {
+    applyIconLinks('default', false);
+    return;
+  }
 
   let status: PwaIconStatus;
   try {
@@ -101,14 +108,10 @@ const runSync = async (logoUrl?: string) => {
   const source = typeof logoUrl === 'string' && logoUrl.length > 0 ? logoUrl : 'default';
   const sourceHash = await hashSource(`${source}|${ICON_RENDER_VERSION}`);
 
-  applyIconLinks(version);
+  applyIconLinks(version, true);
 
-  // The logo lives in synced settings: on a device that has not loaded them yet
-  // (logoUrl empty while the server already has a logo), never overwrite the
-  // server's real icons with the default artwork.
   if (!logoUrl && ready && status.logo && status.logo !== 'default') return;
 
-  // Older servers do not report generatedFor; fall back to this device's record.
   const sameSource =
     typeof status.generatedFor === 'string'
       ? status.generatedFor === sourceHash
@@ -131,7 +134,7 @@ const runSync = async (logoUrl?: string) => {
     const response = await fetch('/api/pwa-icons', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...icons, source: sourceHash }),
+      body: JSON.stringify({ ...icons, source: sourceHash, renderVersion: Number(ICON_RENDER_VERSION) }),
     });
     if (!response.ok) return;
     const result = await response.json().catch(() => null);

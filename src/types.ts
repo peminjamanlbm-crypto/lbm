@@ -115,3 +115,10 @@ export interface ActiveSession {
   loginTime: string;
 }
 
+export interface WorkspaceProfile {
+  id: string;
+  name: string;
+  description?: string;
+  createdAt: string;
+  updatedAt?: string;
+}

@@ -1,36 +1,78 @@
-// Connectivity state for the active sync engine (local server only)
-export type SyncStatus = 'connected' | 'offline' | 'syncing' | 'error';
+// Connectivity & sync state for the local-first hybrid sync engine
+export type SyncStatus = 'connected' | 'local-only' | 'syncing' | 'offline' | 'error';
 type SyncStatusCallback = (status: SyncStatus, lastSyncTime?: Date) => void;
 
+export interface SyncSnapshot {
+  status: SyncStatus;
+  lastSyncTime?: Date;
+  cloudConnected: boolean;
+  localServerConnected: boolean;
+  pendingCount: number;
+  cloudUserEmail?: string | null;
+  lastError?: string | null;
+}
+
+type SyncSnapshotCallback = (snapshot: SyncSnapshot) => void;
+
 const syncStatusListeners: Set<SyncStatusCallback> = new Set();
-let currentSyncStatus: SyncStatus =
-  typeof navigator !== 'undefined' && navigator.onLine ? 'connected' : 'offline';
-let lastSyncTimestamp: Date | undefined =
-  typeof navigator !== 'undefined' && navigator.onLine ? new Date() : undefined;
+const syncSnapshotListeners: Set<SyncSnapshotCallback> = new Set();
+
+let currentSnapshot: SyncSnapshot = {
+  status: typeof navigator !== 'undefined' && navigator.onLine ? 'local-only' : 'offline',
+  lastSyncTime: undefined,
+  cloudConnected: false,
+  localServerConnected: false,
+  pendingCount: 0,
+  cloudUserEmail: null,
+  lastError: null,
+};
+
+const emitSync = () => {
+  syncStatusListeners.forEach((cb) => cb(currentSnapshot.status, currentSnapshot.lastSyncTime));
+  syncSnapshotListeners.forEach((cb) => cb({ ...currentSnapshot }));
+};
 
 export const subscribeSyncStatus = (callback: SyncStatusCallback) => {
   syncStatusListeners.add(callback);
-  callback(currentSyncStatus, lastSyncTimestamp);
+  callback(currentSnapshot.status, currentSnapshot.lastSyncTime);
   return () => {
     syncStatusListeners.delete(callback);
   };
 };
 
-const notifySyncStatus = (status: SyncStatus) => {
-  currentSyncStatus = status;
-  if (status === 'connected') {
-    lastSyncTimestamp = new Date();
-  }
-  syncStatusListeners.forEach((cb) => cb(status, lastSyncTimestamp));
+export const subscribeSyncSnapshot = (callback: SyncSnapshotCallback) => {
+  syncSnapshotListeners.add(callback);
+  callback({ ...currentSnapshot });
+  return () => {
+    syncSnapshotListeners.delete(callback);
+  };
 };
 
-export const setSyncStatus = (status: SyncStatus) => notifySyncStatus(status);
+export const getSyncSnapshot = (): SyncSnapshot => ({ ...currentSnapshot });
+
+export const updateSyncSnapshot = (patch: Partial<SyncSnapshot>) => {
+  const nextStatus = patch.status ?? currentSnapshot.status;
+  currentSnapshot = {
+    ...currentSnapshot,
+    ...patch,
+    lastSyncTime: nextStatus === 'connected' ? new Date() : patch.lastSyncTime ?? currentSnapshot.lastSyncTime,
+  };
+  emitSync();
+};
+
+export const setSyncStatus = (status: SyncStatus) => {
+  updateSyncSnapshot({ status });
+};
 
 if (typeof window !== 'undefined') {
   window.addEventListener('online', () => {
-    notifySyncStatus('syncing');
+    updateSyncSnapshot({ status: 'syncing', lastError: null });
   });
   window.addEventListener('offline', () => {
-    notifySyncStatus('offline');
+    updateSyncSnapshot({
+      status: 'offline',
+      cloudConnected: false,
+      localServerConnected: false,
+    });
   });
 }

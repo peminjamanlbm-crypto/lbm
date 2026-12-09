@@ -1,5 +1,7 @@
 import { Santri, Kitab, Peminjaman, PengaturanMadrasah } from '../types';
 
+export const DEFAULT_LOGO_URL = '/logo.png';
+
 export const DEFAULT_PENGATURAN: PengaturanMadrasah = {
   namaMadrasah: 'MAKTABAH LBM MHMTQ',
   subJudul: 'Sistem Sirkulasi Peminjaman Kitab Salaf',
@@ -14,6 +16,7 @@ export const DEFAULT_PENGATURAN: PengaturanMadrasah = {
   formatStruk: '58mm',
   autoPrintReceipt: true,
   pesanKakiStruk: 'Semoga Berkah Ilmu & Manfaat. Harap menjaga kitab dengan adab santri.',
+  logoUrl: DEFAULT_LOGO_URL,
   daftarShift: [
     { id: 'sh-1', namaShift: 'Shift Pagi (Dhuha)', jamMulai: '07:30', jamSelesai: '11:30' },
     { id: 'sh-2', namaShift: 'Shift Siang / Sore (Ashar)', jamMulai: '13:00', jamSelesai: '16:30' },

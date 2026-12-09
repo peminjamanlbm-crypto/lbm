@@ -1,8 +1,14 @@
-import { Santri, Kitab, Peminjaman, PengaturanMadrasah, SesiKasir, ShiftKasir, UserKasir, UserRole, ActiveSession } from '../types';
+import { Santri, Kitab, Peminjaman, PengaturanMadrasah, SesiKasir, ShiftKasir, UserKasir, UserRole, ActiveSession, WorkspaceProfile } from '../types';
 import { INITIAL_SANTRI, INITIAL_KITAB, INITIAL_PEMINJAMAN, DEFAULT_PENGATURAN } from '../data/initialData';
+import {
+  getActiveWorkspaceId,
+  registerWorkspaceProfile,
+  sanitizeWorkspaceId,
+  setActiveWorkspaceId,
+} from './workspaces';
 import * as XLSX from '@e965/xlsx';
 
-const STORAGE_KEYS = {
+const BASE_KEYS = {
   SANTRI: 'maktabah_salaf_santri_v1',
   KITAB: 'maktabah_salaf_kitab_v1',
   PEMINJAMAN: 'maktabah_salaf_peminjaman_v1',
@@ -11,16 +17,133 @@ const STORAGE_KEYS = {
   KASIR_SESSION: 'maktabah_salaf_kasir_session_v1',
   USER_ROLE: 'maktabah_salaf_user_role_v1',
   ACTIVE_SESSION: 'maktabah_salaf_active_session_v1',
+  OUTBOX: 'maktabah_sync_outbox_v1',
+};
+
+const scopedKey = (baseKey: string, workspaceId: string = getActiveWorkspaceId()): string =>
+  workspaceId === 'default' ? baseKey : `ws_${workspaceId}_${baseKey}`;
+
+const STORAGE_KEYS = BASE_KEYS;
+
+export type SyncDataType = 'santri' | 'kitab' | 'peminjaman' | 'pengaturan';
+
+export interface SyncOutbox {
+  dirty: Record<SyncDataType, boolean>;
+  deleted: {
+    santri: string[];
+    kitab: string[];
+    peminjaman: string[];
+  };
+  updatedAt: number;
+}
+
+const emptyOutbox = (): SyncOutbox => ({
+  dirty: { santri: false, kitab: false, peminjaman: false, pengaturan: false },
+  deleted: { santri: [], kitab: [], peminjaman: [] },
+  updatedAt: 0,
+});
+
+const outboxListeners: Set<(pendingCount: number) => void> = new Set();
+
+export const getSyncOutbox = (workspaceId: string = getActiveWorkspaceId()): SyncOutbox => {
+  try {
+    const raw = localStorage.getItem(scopedKey(BASE_KEYS.OUTBOX, workspaceId));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        dirty: { ...emptyOutbox().dirty, ...(parsed?.dirty || {}) },
+        deleted: {
+          santri: Array.isArray(parsed?.deleted?.santri) ? parsed.deleted.santri : [],
+          kitab: Array.isArray(parsed?.deleted?.kitab) ? parsed.deleted.kitab : [],
+          peminjaman: Array.isArray(parsed?.deleted?.peminjaman) ? parsed.deleted.peminjaman : [],
+        },
+        updatedAt: Number(parsed?.updatedAt) || 0,
+      };
+    }
+  } catch {
+    // ignore parse error
+  }
+  return emptyOutbox();
+};
+
+const saveSyncOutbox = (outbox: SyncOutbox, workspaceId: string = getActiveWorkspaceId()): void => {
+  localStorage.setItem(scopedKey(BASE_KEYS.OUTBOX, workspaceId), JSON.stringify(outbox));
+  const count = countPendingInOutbox(outbox);
+  outboxListeners.forEach((cb) => {
+    try {
+      cb(count);
+    } catch {
+      // ignore
+    }
+  });
+};
+
+const countPendingInOutbox = (outbox: SyncOutbox): number => {
+  const dirtyCount = Object.values(outbox.dirty).filter(Boolean).length;
+  const deletedCount =
+    outbox.deleted.santri.length + outbox.deleted.kitab.length + outbox.deleted.peminjaman.length;
+  return dirtyCount + deletedCount;
+};
+
+export const getPendingSyncCount = (workspaceId: string = getActiveWorkspaceId()): number =>
+  countPendingInOutbox(getSyncOutbox(workspaceId));
+
+export const subscribeOutboxChanges = (cb: (pendingCount: number) => void) => {
+  outboxListeners.add(cb);
+  cb(getPendingSyncCount());
+  return () => {
+    outboxListeners.delete(cb);
+  };
+};
+
+export const recordOutboxChange = (
+  type: SyncDataType,
+  removedIds: string[] = [],
+  workspaceId: string = getActiveWorkspaceId()
+): void => {
+  const outbox = getSyncOutbox(workspaceId);
+  outbox.dirty[type] = true;
+  if (type !== 'pengaturan' && removedIds.length > 0) {
+    const existing = new Set(outbox.deleted[type]);
+    removedIds.forEach((id) => existing.add(id));
+    outbox.deleted[type] = Array.from(existing);
+  }
+  outbox.updatedAt = Date.now();
+  saveSyncOutbox(outbox, workspaceId);
+};
+
+export const clearOutboxType = (
+  type: SyncDataType,
+  workspaceId: string = getActiveWorkspaceId()
+): void => {
+  const outbox = getSyncOutbox(workspaceId);
+  outbox.dirty[type] = false;
+  if (type !== 'pengaturan') {
+    outbox.deleted[type] = [];
+  }
+  saveSyncOutbox(outbox, workspaceId);
+};
+
+export const clearAllOutbox = (workspaceId: string = getActiveWorkspaceId()): void => {
+  saveSyncOutbox(emptyOutbox(), workspaceId);
 };
 
 // True only when localStorage already holds real user data (not the bundled samples).
 // Prevents a fresh device (phone) from seeding its sample data into an empty server.
-export const hasStoredLocalData = (): boolean => {
+export const hasStoredLocalData = (workspaceId: string = getActiveWorkspaceId()): boolean => {
   try {
+    if (workspaceId !== 'default') {
+      return (
+        localStorage.getItem(scopedKey(BASE_KEYS.SANTRI, workspaceId)) !== null ||
+        localStorage.getItem(scopedKey(BASE_KEYS.KITAB, workspaceId)) !== null ||
+        localStorage.getItem(scopedKey(BASE_KEYS.PEMINJAMAN, workspaceId)) !== null ||
+        localStorage.getItem(scopedKey(BASE_KEYS.PENGATURAN, workspaceId)) !== null
+      );
+    }
     const pairs: [string, unknown][] = [
-      [STORAGE_KEYS.SANTRI, INITIAL_SANTRI],
-      [STORAGE_KEYS.KITAB, INITIAL_KITAB],
-      [STORAGE_KEYS.PEMINJAMAN, INITIAL_PEMINJAMAN],
+      [scopedKey(BASE_KEYS.SANTRI, workspaceId), INITIAL_SANTRI],
+      [scopedKey(BASE_KEYS.KITAB, workspaceId), INITIAL_KITAB],
+      [scopedKey(BASE_KEYS.PEMINJAMAN, workspaceId), INITIAL_PEMINJAMAN],
     ];
     return pairs.some(([key, initial]) => {
       const raw = localStorage.getItem(key);
@@ -31,7 +154,7 @@ export const hasStoredLocalData = (): boolean => {
   }
 };
 
-export type CloudSyncHook = (type: 'santri' | 'kitab' | 'peminjaman' | 'pengaturan', data: any) => void;
+export type CloudSyncHook = (type: SyncDataType, data: any) => void;
 const cloudSyncHooks: CloudSyncHook[] = [];
 
 export const registerCloudSyncHook = (hook: CloudSyncHook) => {
@@ -42,7 +165,7 @@ export const registerCloudSyncHook = (hook: CloudSyncHook) => {
   };
 };
 
-const runCloudSyncHooks = (type: 'santri' | 'kitab' | 'peminjaman' | 'pengaturan', data: any) => {
+const runCloudSyncHooks = (type: SyncDataType, data: any) => {
   cloudSyncHooks.forEach((hook) => {
     try {
       hook(type, data);
@@ -145,18 +268,20 @@ if (broadcastChannel) {
 
 // ----------------- PENGATURAN -----------------
 export const getPengaturan = (): PengaturanMadrasah => {
+  const key = scopedKey(STORAGE_KEYS.PENGATURAN);
   try {
-    const data = localStorage.getItem(STORAGE_KEYS.PENGATURAN);
+    const data = localStorage.getItem(key);
     if (data) {
       const parsed = JSON.parse(data);
       // Migrate the old default institution name that may still be saved on this device
       if (parsed.namaMadrasah === 'MAKTABAH MADRASAH SALAFIYAH') {
         parsed.namaMadrasah = DEFAULT_PENGATURAN.namaMadrasah;
-        localStorage.setItem(STORAGE_KEYS.PENGATURAN, JSON.stringify(parsed));
+        localStorage.setItem(key, JSON.stringify(parsed));
       }
       return {
         ...DEFAULT_PENGATURAN,
         ...parsed,
+        logoUrl: parsed.logoUrl || DEFAULT_PENGATURAN.logoUrl,
         daftarShift: parsed.daftarShift && parsed.daftarShift.length > 0 ? parsed.daftarShift : DEFAULT_PENGATURAN.daftarShift,
         daftarKasir: parsed.daftarKasir && parsed.daftarKasir.length > 0 ? parsed.daftarKasir : DEFAULT_PENGATURAN.daftarKasir,
       };
@@ -167,10 +292,14 @@ export const getPengaturan = (): PengaturanMadrasah => {
   return DEFAULT_PENGATURAN;
 };
 
-export const savePengaturan = (pengaturan: PengaturanMadrasah) => {
-  localStorage.setItem(STORAGE_KEYS.PENGATURAN, JSON.stringify(pengaturan));
+export const savePengaturan = (pengaturan: PengaturanMadrasah, fromRemote: boolean = false) => {
+  const wsId = getActiveWorkspaceId();
+  localStorage.setItem(scopedKey(STORAGE_KEYS.PENGATURAN, wsId), JSON.stringify(pengaturan));
   notifySubscribers();
-  runCloudSyncHooks('pengaturan', pengaturan);
+  if (!fromRemote) {
+    recordOutboxChange('pengaturan', [], wsId);
+    runCloudSyncHooks('pengaturan', pengaturan);
+  }
 };
 
 // ----------------- SESI KASIR -----------------
@@ -197,23 +326,43 @@ export const setActiveSesiKasir = (sesi: SesiKasir | null) => {
 
 // ----------------- SANTRI -----------------
 export const getSantriList = (): Santri[] => {
+  const wsId = getActiveWorkspaceId();
+  const key = scopedKey(STORAGE_KEYS.SANTRI, wsId);
   try {
-    const data = localStorage.getItem(STORAGE_KEYS.SANTRI);
+    const data = localStorage.getItem(key);
     if (data) {
       return JSON.parse(data);
     }
   } catch (e) {
     console.error('Error reading santri:', e);
   }
-  // Initialize with default
-  localStorage.setItem(STORAGE_KEYS.SANTRI, JSON.stringify(INITIAL_SANTRI));
-  return INITIAL_SANTRI;
+  const initial = wsId === 'default' ? INITIAL_SANTRI : [];
+  localStorage.setItem(key, JSON.stringify(initial));
+  return initial;
 };
 
-export const saveSantriList = (list: Santri[]) => {
-  localStorage.setItem(STORAGE_KEYS.SANTRI, JSON.stringify(list));
+export const saveSantriList = (list: Santri[], fromRemote: boolean = false) => {
+  const wsId = getActiveWorkspaceId();
+  const key = scopedKey(STORAGE_KEYS.SANTRI, wsId);
+  let removedIds: string[] = [];
+  if (!fromRemote) {
+    try {
+      const prevRaw = localStorage.getItem(key);
+      if (prevRaw) {
+        const prevList: Santri[] = JSON.parse(prevRaw);
+        const nextIds = new Set(list.map((s) => s.id));
+        removedIds = prevList.filter((s) => !nextIds.has(s.id)).map((s) => s.id);
+      }
+    } catch {
+      // ignore
+    }
+  }
+  localStorage.setItem(key, JSON.stringify(list));
   notifySubscribers();
-  runCloudSyncHooks('santri', list);
+  if (!fromRemote) {
+    recordOutboxChange('santri', removedIds, wsId);
+    runCloudSyncHooks('santri', list);
+  }
 };
 
 export const findSantriByKK = (kk: string): Santri | undefined => {
@@ -224,22 +373,43 @@ export const findSantriByKK = (kk: string): Santri | undefined => {
 
 // ----------------- KITAB -----------------
 export const getKitabList = (): Kitab[] => {
+  const wsId = getActiveWorkspaceId();
+  const key = scopedKey(STORAGE_KEYS.KITAB, wsId);
   try {
-    const data = localStorage.getItem(STORAGE_KEYS.KITAB);
+    const data = localStorage.getItem(key);
     if (data) {
       return JSON.parse(data);
     }
   } catch (e) {
     console.error('Error reading kitab:', e);
   }
-  localStorage.setItem(STORAGE_KEYS.KITAB, JSON.stringify(INITIAL_KITAB));
-  return INITIAL_KITAB;
+  const initial = wsId === 'default' ? INITIAL_KITAB : [];
+  localStorage.setItem(key, JSON.stringify(initial));
+  return initial;
 };
 
-export const saveKitabList = (list: Kitab[]) => {
-  localStorage.setItem(STORAGE_KEYS.KITAB, JSON.stringify(list));
+export const saveKitabList = (list: Kitab[], fromRemote: boolean = false) => {
+  const wsId = getActiveWorkspaceId();
+  const key = scopedKey(STORAGE_KEYS.KITAB, wsId);
+  let removedIds: string[] = [];
+  if (!fromRemote) {
+    try {
+      const prevRaw = localStorage.getItem(key);
+      if (prevRaw) {
+        const prevList: Kitab[] = JSON.parse(prevRaw);
+        const nextIds = new Set(list.map((k) => k.id));
+        removedIds = prevList.filter((k) => !nextIds.has(k.id)).map((k) => k.id);
+      }
+    } catch {
+      // ignore
+    }
+  }
+  localStorage.setItem(key, JSON.stringify(list));
   notifySubscribers();
-  runCloudSyncHooks('kitab', list);
+  if (!fromRemote) {
+    recordOutboxChange('kitab', removedIds, wsId);
+    runCloudSyncHooks('kitab', list);
+  }
 };
 
 export const findKitabByKode = (kode: string): Kitab | undefined => {
@@ -250,8 +420,10 @@ export const findKitabByKode = (kode: string): Kitab | undefined => {
 
 // ----------------- PEMINJAMAN -----------------
 export const getPeminjamanList = (): Peminjaman[] => {
+  const wsId = getActiveWorkspaceId();
+  const key = scopedKey(STORAGE_KEYS.PEMINJAMAN, wsId);
   try {
-    const data = localStorage.getItem(STORAGE_KEYS.PEMINJAMAN);
+    const data = localStorage.getItem(key);
     if (data) {
       const list: Peminjaman[] = JSON.parse(data);
       return recalculateOverdueStatus(list);
@@ -259,14 +431,33 @@ export const getPeminjamanList = (): Peminjaman[] => {
   } catch (e) {
     console.error('Error reading peminjaman:', e);
   }
-  localStorage.setItem(STORAGE_KEYS.PEMINJAMAN, JSON.stringify(INITIAL_PEMINJAMAN));
-  return recalculateOverdueStatus(INITIAL_PEMINJAMAN);
+  const initial = wsId === 'default' ? INITIAL_PEMINJAMAN : [];
+  localStorage.setItem(key, JSON.stringify(initial));
+  return recalculateOverdueStatus(initial);
 };
 
-export const savePeminjamanList = (list: Peminjaman[]) => {
-  localStorage.setItem(STORAGE_KEYS.PEMINJAMAN, JSON.stringify(list));
+export const savePeminjamanList = (list: Peminjaman[], fromRemote: boolean = false) => {
+  const wsId = getActiveWorkspaceId();
+  const key = scopedKey(STORAGE_KEYS.PEMINJAMAN, wsId);
+  let removedIds: string[] = [];
+  if (!fromRemote) {
+    try {
+      const prevRaw = localStorage.getItem(key);
+      if (prevRaw) {
+        const prevList: Peminjaman[] = JSON.parse(prevRaw);
+        const nextIds = new Set(list.map((p) => p.id));
+        removedIds = prevList.filter((p) => !nextIds.has(p.id)).map((p) => p.id);
+      }
+    } catch {
+      // ignore
+    }
+  }
+  localStorage.setItem(key, JSON.stringify(list));
   notifySubscribers();
-  runCloudSyncHooks('peminjaman', list);
+  if (!fromRemote) {
+    recordOutboxChange('peminjaman', removedIds, wsId);
+    runCloudSyncHooks('peminjaman', list);
+  }
 };
 
 // Recalculates overdue status and denda based on current date
@@ -528,11 +719,60 @@ export const importDatabaseFromJSON = (jsonString: string): boolean => {
 
 // Reset to factory sample data
 export const resetToInitialData = () => {
-  localStorage.setItem(STORAGE_KEYS.SANTRI, JSON.stringify(INITIAL_SANTRI));
-  localStorage.setItem(STORAGE_KEYS.KITAB, JSON.stringify(INITIAL_KITAB));
-  localStorage.setItem(STORAGE_KEYS.PEMINJAMAN, JSON.stringify(INITIAL_PEMINJAMAN));
-  localStorage.setItem(STORAGE_KEYS.PENGATURAN, JSON.stringify(DEFAULT_PENGATURAN));
+  saveSantriList(INITIAL_SANTRI);
+  saveKitabList(INITIAL_KITAB);
+  savePeminjamanList(INITIAL_PEMINJAMAN);
+  savePengaturan(DEFAULT_PENGATURAN);
+};
+
+// Reset active workspace to a completely clean empty database
+export const resetToEmptyDatabase = () => {
+  saveSantriList([]);
+  saveKitabList([]);
+  savePeminjamanList([]);
+};
+
+// Create a brand new app workspace with its own isolated local + cloud database
+export const createNewAppAndDatabase = (options: {
+  name: string;
+  description?: string;
+  seedSampleData?: boolean;
+}): WorkspaceProfile => {
+  const cleanName = options.name.trim() || 'Aplikasi Maktabah Baru';
+  const slug = sanitizeWorkspaceId(cleanName).slice(0, 24);
+  const id = `app-${slug}-${Date.now().toString(36)}`;
+  const now = new Date().toISOString();
+
+  const profile: WorkspaceProfile = registerWorkspaceProfile({
+    id,
+    name: cleanName,
+    description: options.description?.trim() || 'Database maktabah terpisah',
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  const santriData = options.seedSampleData ? INITIAL_SANTRI : [];
+  const kitabData = options.seedSampleData ? INITIAL_KITAB : [];
+  const peminjamanData = options.seedSampleData ? INITIAL_PEMINJAMAN : [];
+  const pengaturanData: PengaturanMadrasah = {
+    ...DEFAULT_PENGATURAN,
+    namaMadrasah: cleanName.toUpperCase(),
+    subJudul: options.description?.trim() || DEFAULT_PENGATURAN.subJudul,
+  };
+
+  localStorage.setItem(scopedKey(BASE_KEYS.SANTRI, id), JSON.stringify(santriData));
+  localStorage.setItem(scopedKey(BASE_KEYS.KITAB, id), JSON.stringify(kitabData));
+  localStorage.setItem(scopedKey(BASE_KEYS.PEMINJAMAN, id), JSON.stringify(peminjamanData));
+  localStorage.setItem(scopedKey(BASE_KEYS.PENGATURAN, id), JSON.stringify(pengaturanData));
+
+  recordOutboxChange('santri', [], id);
+  recordOutboxChange('kitab', [], id);
+  recordOutboxChange('peminjaman', [], id);
+  recordOutboxChange('pengaturan', [], id);
+
+  setActiveWorkspaceId(id);
   notifySubscribers();
+  return profile;
 };
 
 // Aliases for component convenience

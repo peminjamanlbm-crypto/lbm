@@ -62,15 +62,13 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({
     >
       {/* Header */}
       <div className="text-center pb-2 border-b border-dashed border-stone-800">
-        {pengaturan.logoUrl && (
-          <div className="flex justify-center mb-1">
-            <img
-              src={pengaturan.logoUrl}
-              alt="Logo Madrasah"
-              className="w-12 h-12 object-contain grayscale"
-            />
-          </div>
-        )}
+        <div className="flex justify-center mb-1">
+          <img
+            src={pengaturan.logoUrl || '/logo.png'}
+            alt="Logo Madrasah"
+            className="w-12 h-12 object-contain grayscale"
+          />
+        </div>
         <h4 className="font-black text-sm tracking-wide uppercase">{pengaturan.namaMadrasah}</h4>
         <p className="text-[11px] font-bold">{pengaturan.subJudul}</p>
         <p className="text-[10px] text-stone-700 mt-0.5 uppercase">{pengaturan.pesantren}</p>

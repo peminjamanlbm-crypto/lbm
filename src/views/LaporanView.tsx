@@ -91,13 +91,11 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
       {/* Printable Report Header with Madrasah Letterhead (Shown during print) */}
       <div className="hidden print:block p-4 border-b-2 border-stone-800 mb-6">
         <div className="flex items-center justify-center gap-5">
-          {pengaturan.logoUrl && (
-            <img
-              src={pengaturan.logoUrl}
-              alt="Logo Madrasah"
-              className="w-20 h-20 object-contain flex-shrink-0"
-            />
-          )}
+          <img
+            src={pengaturan.logoUrl || '/logo.png'}
+            alt="Logo Madrasah"
+            className="w-20 h-20 object-contain flex-shrink-0"
+          />
           <div className="text-center">
             <h2 className="text-lg font-bold uppercase tracking-wider text-stone-700">{pengaturan.pesantren}</h2>
             <h1 className="text-2xl font-black text-emerald-950 uppercase">{pengaturan.namaMadrasah}</h1>
@@ -113,137 +111,114 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
 
       {/* Mode Pemantau Pengurus Banner */}
       {userRole === 'pemantau' && (
-        <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs no-print">
+        <div className="glass-card p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print border-amber-500/30 bg-amber-50/70">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-amber-200 text-amber-900">
+            <div className="p-2.5 rounded-xl bg-amber-100 text-amber-900">
               <Smartphone className="w-5 h-5" />
             </div>
             <div>
-              <h4 className="text-xs font-black">Mode Pemantau HP Pengurus & Asatidz Aktif</h4>
-              <p className="text-[11px] text-amber-800 mt-0.5">
-                Anda sedang memantau statistik & laporan realtime. Data tersinkron dari transaksi meja kasir madrasah.
+              <h4 className="text-xs font-bold text-stone-900">Mode Pemantau Pengurus Aktif</h4>
+              <p className="text-xs text-stone-600 mt-0.5">
+                Tampilan baca-saja untuk statistik & laporan realtime dari meja kasir.
               </p>
             </div>
           </div>
           {onOpenOverdueNotification && (
             <button
               onClick={onOpenOverdueNotification}
-              className="px-3.5 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer self-start sm:self-auto"
+              className="px-3.5 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer self-start sm:self-auto whitespace-nowrap"
             >
-              <Bell className="w-4 h-4 text-amber-200" />
-              <span>Papan Santri Terlambat ({overdueLoans.length})</span>
+              <Bell className="w-4 h-4 text-emerald-200" />
+              <span className="tabular-nums">Santri Terlambat ({overdueLoans.length})</span>
             </button>
           )}
         </div>
       )}
 
       {/* Top Banner & Export Actions */}
-      <div className="bg-white rounded-2xl p-5 shadow-xs border border-stone-200 flex flex-col md:flex-row md:items-center justify-between gap-4 no-print">
+      <div className="glass-card p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 no-print">
         <div>
           <h2 className="text-base font-bold text-stone-900">
-            Laporan & Rekapitulasi Sirkulasi Maktabah
+            Laporan & Rekapitulasi Sirkulasi
           </h2>
           <p className="text-xs text-stone-500 mt-0.5">
-            Analisis frekuensi peminjaman, statistik santri, dan laporan cetak / ekspor.
+            Statistik peminjaman, santri aktif, dan cetak dokumen laporan.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => exportPeminjamanToExcel('semua')}
-            className="px-4 py-2.5 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-bold flex items-center gap-2 transition cursor-pointer shadow-xs"
+            className="px-4 py-2 rounded-xl border border-emerald-700/20 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-900 text-xs font-bold flex items-center gap-2 transition cursor-pointer whitespace-nowrap"
           >
             <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
-            <span>Ekspor Semua ke Excel (.xlsx)</span>
+            <span>Ekspor Excel</span>
           </button>
           <button
             onClick={handlePrintPDF}
-            className="px-4 py-2.5 rounded-xl bg-stone-900 hover:bg-black text-white text-xs font-bold flex items-center gap-2 transition active:scale-95 cursor-pointer shadow-md"
+            className="px-4 py-2 rounded-xl bg-emerald-900 hover:bg-emerald-950 text-white text-xs font-bold flex items-center gap-2 transition active:scale-95 cursor-pointer shadow-sm whitespace-nowrap"
           >
-            <Printer className="w-4 h-4 text-emerald-400" />
-            <span>Cetak Dokumen Laporan / PDF</span>
+            <Printer className="w-4 h-4 text-emerald-200" />
+            <span>Cetak Laporan / PDF</span>
           </button>
         </div>
       </div>
 
       {/* Key Metric Stat Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Card 1: Total Santri */}
-        <div className="bg-white p-4 rounded-2xl border border-stone-200 shadow-xs flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center flex-shrink-0">
-            <Users className="w-6 h-6" />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums">
+        <div className="glass-card p-4 sm:p-5 flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-2xl bg-emerald-100/70 text-emerald-800 flex items-center justify-center shrink-0">
+            <Users className="w-5 h-5" />
           </div>
           <div>
-            <span className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider block">
-              Total Santri
-            </span>
-            <span className="text-xl font-black text-stone-900 leading-tight">
-              {santriList.length}
-            </span>
-            <span className="text-[10px] text-stone-400 block">Identitas QR KK aktif</span>
+            <span className="text-xs font-medium text-stone-500 block">Total Santri</span>
+            <span className="text-xl font-extrabold text-stone-900 leading-tight">{santriList.length}</span>
+            <span className="text-[11px] text-stone-400 block">QR KK aktif</span>
           </div>
         </div>
 
-        {/* Card 2: Koleksi Kitab */}
-        <div className="bg-white p-4 rounded-2xl border border-stone-200 shadow-xs flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center flex-shrink-0">
-            <BookOpen className="w-6 h-6" />
+        <div className="glass-card p-4 sm:p-5 flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-2xl bg-emerald-100/70 text-emerald-800 flex items-center justify-center shrink-0">
+            <BookOpen className="w-5 h-5" />
           </div>
           <div>
-            <span className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider block">
-              Koleksi Kitab
-            </span>
-            <span className="text-xl font-black text-stone-900 leading-tight">
-              {kitabList.length} Judul
-            </span>
-            <span className="text-[10px] text-emerald-700 font-semibold block">
-              {totalBuku} Total Eksemplar
-            </span>
+            <span className="text-xs font-medium text-stone-500 block">Koleksi Kitab</span>
+            <span className="text-xl font-extrabold text-stone-900 leading-tight">{kitabList.length}</span>
+            <span className="text-[11px] text-emerald-700 font-semibold block">{totalBuku} eksemplar</span>
           </div>
         </div>
 
-        {/* Card 3: Peminjaman Aktif */}
-        <div className="bg-white p-4 rounded-2xl border border-stone-200 shadow-xs flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center flex-shrink-0">
-            <TrendingUp className="w-6 h-6" />
+        <div className="glass-card p-4 sm:p-5 flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-2xl bg-amber-100/70 text-amber-800 flex items-center justify-center shrink-0">
+            <TrendingUp className="w-5 h-5" />
           </div>
           <div>
-            <span className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider block">
-              Peminjaman Aktif
-            </span>
-            <span className="text-xl font-black text-stone-900 leading-tight">
+            <span className="text-xs font-medium text-stone-500 block">Dipinjam Aktif</span>
+            <span className="text-xl font-extrabold text-stone-900 leading-tight">
               {activeLoans.length + overdueLoans.length}
             </span>
-            <span className="text-[10px] text-stone-400 block">
-              {completedLoans.length} sudah kembali
-            </span>
+            <span className="text-[11px] text-stone-400 block">{completedLoans.length} selesai</span>
           </div>
         </div>
 
-        {/* Card 4: Keterlambatan */}
-        <div className="bg-white p-4 rounded-2xl border border-stone-200 shadow-xs flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-xl bg-red-50 text-red-700 flex items-center justify-center flex-shrink-0">
-            <AlertTriangle className="w-6 h-6" />
+        <div className="glass-card p-4 sm:p-5 flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-2xl bg-red-100/70 text-red-700 flex items-center justify-center shrink-0">
+            <AlertTriangle className="w-5 h-5" />
           </div>
           <div>
-            <span className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider block">
-              Keterlambatan
-            </span>
-            <span className="text-xl font-black text-red-700 leading-tight">
-              {overdueLoans.length} Santri
-            </span>
-            <span className="text-[10px] text-red-600 font-bold block">
-              Denda: Rp {totalDenda.toLocaleString('id-ID')}
+            <span className="text-xs font-medium text-stone-500 block">Terlambat</span>
+            <span className="text-xl font-extrabold text-red-700 leading-tight">{overdueLoans.length}</span>
+            <span className="text-[11px] text-red-600 font-semibold block">
+              Rp {totalDenda.toLocaleString('id-ID')}
             </span>
           </div>
         </div>
       </div>
 
-      {/* Two-Column Analytics: Top Books & Most Active Santri */}
+      {/* Two-Column Analytics */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Kitab Terpopuler */}
-        <div className="bg-white rounded-2xl p-5 shadow-xs border border-stone-200">
-          <div className="flex items-center justify-between pb-3 border-b border-stone-100 mb-3">
+        <div className="glass-card p-5 sm:p-6">
+          <div className="flex items-center justify-between pb-3 border-b border-emerald-900/10 mb-3">
             <h3 className="text-sm font-bold text-stone-900 flex items-center gap-2">
               <BookOpen className="w-4 h-4 text-emerald-700" />
               <span>Kitab Paling Sering Dipinjam Santri</span>
@@ -278,8 +253,8 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
         </div>
 
         {/* Santri Paling Aktif */}
-        <div className="bg-white rounded-2xl p-5 shadow-xs border border-stone-200">
-          <div className="flex items-center justify-between pb-3 border-b border-stone-100 mb-3">
+        <div className="glass-card p-5 sm:p-6">
+          <div className="flex items-center justify-between pb-3 border-b border-emerald-900/10 mb-3">
             <h3 className="text-sm font-bold text-stone-900 flex items-center gap-2">
               <Award className="w-4 h-4 text-amber-600" />
               <span>Santri Paling Aktif Membaca & Meminjam</span>
@@ -313,14 +288,14 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
       </div>
 
       {/* Summary Table for Official Print */}
-      <div className="bg-white rounded-2xl shadow-xs border border-stone-200 p-5">
+      <div className="glass-card p-5 sm:p-6">
         <h3 className="text-sm font-bold text-stone-900 mb-3">
           Ringkasan Sirkulasi Terakhir ({peminjamanList.slice(0, 10).length} Transaksi Terbaru)
         </h3>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead className="bg-stone-50 border-b border-stone-200 text-stone-600 font-semibold uppercase text-[10px]">
+          <table className="w-full text-left border-collapse text-xs tabular-nums">
+            <thead className="bg-emerald-950/[0.03] border-b border-emerald-900/10 text-stone-600 font-semibold text-[11px]">
               <tr>
                 <th className="py-2.5 px-3">Kode</th>
                 <th className="py-2.5 px-3">Santri</th>

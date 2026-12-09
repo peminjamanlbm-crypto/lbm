@@ -139,13 +139,13 @@ export const SirkulasiView: React.FC<SirkulasiViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Top Stats & Action Bar */}
-      <div className="bg-white rounded-2xl p-5 shadow-xs border border-stone-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="glass-card p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-base font-bold text-stone-900">
-            Tabel Sirkulasi & Riwayat Peminjaman Kitab Realtime
+            Sirkulasi & Riwayat Peminjaman
           </h2>
-          <p className="text-xs text-stone-500">
-            Mencatat riwayat peminjaman, tanggal keluar, batas waktu, dan status pengembalian.
+          <p className="text-xs text-stone-500 mt-0.5">
+            Riwayat peminjaman, batas waktu, dan status pengembalian realtime.
           </p>
         </div>
 
@@ -153,46 +153,46 @@ export const SirkulasiView: React.FC<SirkulasiViewProps> = ({
           {overdueCount > 0 && (
             <button
               onClick={onOpenOverdueNotification}
-              className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center gap-2 transition cursor-pointer shadow-sm animate-pulse"
+              className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center gap-2 transition cursor-pointer shadow-sm whitespace-nowrap"
               title="Cetak Papan Pengumuman Santri Terlambat untuk Mading Asrama"
             >
               <Megaphone className="w-3.5 h-3.5" />
-              <span>Papan Pengumuman Mading ({overdueCount} Terlambat)</span>
+              <span className="tabular-nums">Mading Terlambat ({overdueCount})</span>
             </button>
           )}
 
           <button
             onClick={() => exportPeminjamanToExcel(activeFilter)}
-            className="px-3.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+            className="px-3.5 py-2 rounded-xl border border-emerald-700/20 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-900 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
-            <span>Ekspor Excel (.xlsx)</span>
+            <span>Ekspor Excel</span>
           </button>
         </div>
       </div>
 
       {/* Filter Tabs & Search */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="flex bg-stone-200/80 p-1 rounded-xl w-full sm:w-auto">
+        <div className="flex bg-emerald-950/[0.06] p-1 rounded-2xl w-full sm:w-auto backdrop-blur-xs">
           <button
             onClick={() => setActiveFilter('semua')}
-            className={`flex-1 sm:flex-initial px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-              activeFilter === 'semua' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-600 hover:text-stone-900'
+            className={`flex-1 sm:flex-initial px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer tabular-nums ${
+              activeFilter === 'semua' ? 'bg-white text-emerald-950 shadow-xs' : 'text-stone-600 hover:text-stone-900'
             }`}
           >
             Semua ({peminjamanList.length})
           </button>
           <button
             onClick={() => setActiveFilter('aktif')}
-            className={`flex-1 sm:flex-initial px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-              activeFilter === 'aktif' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-600 hover:text-stone-900'
+            className={`flex-1 sm:flex-initial px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer tabular-nums ${
+              activeFilter === 'aktif' ? 'bg-white text-emerald-950 shadow-xs' : 'text-stone-600 hover:text-stone-900'
             }`}
           >
             Dipinjam ({peminjamanList.filter((p) => p.status === 'dipinjam').length})
           </button>
           <button
             onClick={() => setActiveFilter('terlambat')}
-            className={`flex-1 sm:flex-initial px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+            className={`flex-1 sm:flex-initial px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer tabular-nums ${
               activeFilter === 'terlambat' ? 'bg-white text-red-800 shadow-xs' : 'text-stone-600 hover:text-stone-900'
             }`}
           >
@@ -200,22 +200,22 @@ export const SirkulasiView: React.FC<SirkulasiViewProps> = ({
           </button>
           <button
             onClick={() => setActiveFilter('selesai')}
-            className={`flex-1 sm:flex-initial px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-              activeFilter === 'selesai' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-600 hover:text-stone-900'
+            className={`flex-1 sm:flex-initial px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer tabular-nums ${
+              activeFilter === 'selesai' ? 'bg-white text-emerald-950 shadow-xs' : 'text-stone-600 hover:text-stone-900'
             }`}
           >
-            Selesai / Kembali ({peminjamanList.filter((p) => p.status === 'kembali').length})
+            Selesai ({peminjamanList.filter((p) => p.status === 'kembali').length})
           </button>
         </div>
 
         <div className="relative w-full sm:w-72">
-          <Search className="w-4 h-4 absolute left-3 top-2.5 text-stone-400" />
+          <Search className="w-4 h-4 absolute left-3.5 top-2.5 text-stone-400" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cari transaksi, santri, kamar..."
-            className="w-full pl-9 pr-3 py-2 text-xs border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-white"
+            className="w-full pl-9 pr-3 py-2 text-xs glass-input"
           />
         </div>
       </div>
@@ -223,11 +223,11 @@ export const SirkulasiView: React.FC<SirkulasiViewProps> = ({
       {/* Main Table Container */}
       <div
         ref={tableTopRef}
-        className="bg-white rounded-2xl shadow-xs border border-stone-200 overflow-hidden scroll-mt-20"
+        className="glass-card overflow-hidden scroll-mt-20"
       >
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead className="bg-stone-50 border-b border-stone-200 text-stone-600 font-semibold uppercase text-[10px] tracking-wider">
+          <table className="w-full text-left border-collapse text-xs tabular-nums">
+            <thead className="bg-emerald-950/[0.03] border-b border-emerald-900/10 text-stone-600 font-semibold text-[11px]">
               <tr>
                 <th className="py-3.5 px-4">No. Transaksi</th>
                 <th className="py-3.5 px-4">Santri & Kamar</th>

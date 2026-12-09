@@ -22,10 +22,24 @@ export function getNotificationPermission(): NotificationPermissionState {
 
 export function registerServiceWorker(): void {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloaded = false;
+
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController && !reloaded && !sessionStorage.getItem('maktabah_sw_reloaded_v4')) {
+      reloaded = true;
+      sessionStorage.setItem('maktabah_sw_reloaded_v4', '1');
+      window.location.reload();
+    }
+  });
+
   const register = () => {
-    navigator.serviceWorker.register(SW_URL).catch((err) => {
-      console.warn('[notifications] Service worker registration failed:', err);
-    });
+    navigator.serviceWorker
+      .register(SW_URL, { updateViaCache: 'none' })
+      .then((reg) => reg.update().catch(() => undefined))
+      .catch((err) => {
+        console.warn('[notifications] Service worker registration failed:', err);
+      });
   };
   if (document.readyState === 'complete') {
     register();

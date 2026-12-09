@@ -3,9 +3,7 @@ import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
-  signInAnonymously,
   signOut,
-  onAuthStateChanged,
   User,
   Auth,
 } from 'firebase/auth';
@@ -14,19 +12,13 @@ import {
   enableIndexedDbPersistence,
   doc,
   getDocFromServer,
-  collection,
-  onSnapshot,
   setDoc,
   getDoc,
-  getDocs,
-  deleteDoc,
-  writeBatch,
   Firestore,
 } from 'firebase/firestore';
 import defaultConfig from '../../firebase-applet-config.json';
-import { Santri, Kitab, Peminjaman, PengaturanMadrasah, AuthUser, UserRole } from '../types';
+import { AuthUser, UserRole } from '../types';
 
-// Custom Firebase config storage key
 const CUSTOM_FIREBASE_KEY = 'maktabah_custom_firebase_config_v1';
 const ADMIN_PIN_KEY = 'maktabah_admin_pin_v1';
 export const DEFAULT_ADMIN_PIN = '123456';
@@ -74,65 +66,64 @@ export function setAdminPin(newPin: string) {
   localStorage.setItem(ADMIN_PIN_KEY, newPin.trim());
 }
 
-// 1. Initialize Active Firebase App
 const activeCustom = getCustomFirebaseConfig();
+const hasValidCustom = Boolean(activeCustom?.apiKey?.trim() && activeCustom?.projectId?.trim());
+
 export const activeConfig = {
   ...defaultConfig,
-  ...(activeCustom || {}),
-  // Always guarantee firestoreDatabaseId falls back to defaultConfig if empty in custom
+  ...(hasValidCustom ? activeCustom : {}),
   firestoreDatabaseId:
-    activeCustom?.firestoreDatabaseId?.trim() ||
-    (defaultConfig as any).firestoreDatabaseId ||
-    'ai-studio-maktabahsalafiya-4c1e9662-c3af-4681-931a-e9e6786e2403',
+    (hasValidCustom ? activeCustom?.firestoreDatabaseId?.trim() : '') ||
+    (defaultConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId ||
+    '',
 };
+
+export function isFirebaseConfigured(): boolean {
+  return Boolean(activeConfig.apiKey && activeConfig.projectId && activeConfig.firestoreDatabaseId);
+}
 
 export const app: FirebaseApp = getApps().length === 0 ? initializeApp(activeConfig) : getApp();
 
-// 2. Initialize Firestore with specific database ID
-const targetDbId =
-  activeConfig.firestoreDatabaseId && activeConfig.firestoreDatabaseId !== '(default)'
-    ? activeConfig.firestoreDatabaseId
-    : undefined;
+export const db: Firestore = activeConfig.firestoreDatabaseId
+  ? getFirestore(app, activeConfig.firestoreDatabaseId)
+  : getFirestore(app);
 
-export const db: Firestore = targetDbId ? getFirestore(app, targetDbId) : getFirestore(app);
-
-// 3. Initialize Auth
 export const auth: Auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-// Ensure anonymous or existing auth session so firestore.rules allow read/write
-export async function ensureAuthenticatedSession(): Promise<User | null> {
-  if (auth.currentUser) {
-    return auth.currentUser;
-  }
-  try {
-    const cred = await signInAnonymously(auth);
-    return cred.user;
-  } catch (err) {
-    // Note: Anonymous auth may be disabled in some Firebase projects;
-    // firestore.rules are structured to allow valid Maktabah document operations even without anonymous auth.
-    return null;
-  }
-}
-
-// Auto-trigger auth check immediately
-ensureAuthenticatedSession().catch(() => {});
-
-// 4. Offline Persistence Setup
+// Enable offline IndexedDB persistence for Firestore
 try {
   enableIndexedDbPersistence(db).catch((err) => {
     if (err.code === 'failed-precondition') {
-      console.warn('Firestore offline persistence: Multiple tabs open, persistence enabled in first tab only.');
+      console.warn('Firestore offline persistence: Multiple tabs open, enabled in first tab.');
     } else if (err.code === 'unimplemented') {
-      console.warn('Firestore offline persistence: Browser does not support IndexedDB persistence.');
+      console.warn('Firestore offline persistence: Browser does not support IndexedDB.');
     }
   });
 } catch (e) {
-  console.warn('Error configuring offline persistence:', e);
+  console.warn('Error configuring Firestore offline persistence:', e);
 }
 
-// 5. Test Connection with Detailed Diagnosis
+// Startup connection check (per Firebase integration guidelines)
+export async function validateFirestoreConnection(): Promise<boolean> {
+  if (!isFirebaseConfigured()) return false;
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
+  try {
+    await getDocFromServer(doc(db, 'test', 'connection'));
+    return true;
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.warn('Firestore offline or unreachable — local-first mode active.');
+    }
+    return false;
+  }
+}
+
+if (typeof window !== 'undefined') {
+  void validateFirestoreConnection();
+}
+
 export interface TestConnectionResult {
   success: boolean;
   message: string;
@@ -141,7 +132,7 @@ export interface TestConnectionResult {
 }
 
 export async function testConnection(customConfig?: CustomFirebaseConfig): Promise<TestConnectionResult> {
-  const defaultDbId = (defaultConfig as any).firestoreDatabaseId || 'ai-studio-maktabahsalafiya-4c1e9662-c3af-4681-931a-e9e6786e2403';
+  const defaultDbId = (defaultConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId || '';
   let targetApp = app;
   let targetFirestore = db;
   let effectiveProjectId = activeConfig.projectId;
@@ -160,47 +151,37 @@ export async function testConnection(customConfig?: CustomFirebaseConfig): Promi
         },
         testAppName
       );
-      targetFirestore =
-        effectiveDbId && effectiveDbId !== '(default)'
-          ? getFirestore(targetApp, effectiveDbId)
-          : getFirestore(targetApp);
+      targetFirestore = effectiveDbId
+        ? getFirestore(targetApp, effectiveDbId)
+        : getFirestore(targetApp);
     }
 
-    // Try reading from server first using getDocFromServer (per Firebase guideline)
-    try {
-      await getDocFromServer(doc(targetFirestore, 'test', 'connection'));
-    } catch (readErr: any) {
-      const readMsg = readErr?.message || String(readErr);
-      if (readMsg.includes('offline') || readMsg.includes('Failed to get document because the client is offline')) {
-        return {
-          success: false,
-          message: 'Perangkat sedang offline atau server Firestore tidak dapat dijangkau. Periksa koneksi internet Anda.',
-          projectId: effectiveProjectId,
-          databaseId: effectiveDbId,
-        };
-      }
-      // If getDocFromServer threw because doc didn't exist or ping write needed, write a ping document
-      await setDoc(doc(targetFirestore, 'test', 'ping'), {
-        timestamp: Date.now(),
-        clientTime: new Date().toISOString(),
-      });
-    }
+    await getDocFromServer(doc(targetFirestore, 'test', 'connection'));
 
     return {
       success: true,
-      message: `Koneksi Cloud Firestore berhasil dan tersambung normal! (Project: ${effectiveProjectId}, DB: ${effectiveDbId})`,
+      message: `Koneksi Cloud Firestore berhasil! (Project: ${effectiveProjectId}, DB: ${effectiveDbId})`,
       projectId: effectiveProjectId,
       databaseId: effectiveDbId,
     };
-  } catch (error: any) {
-    console.error('Test connection error:', error);
-    let errorMsg = error?.message || String(error);
+  } catch (error: unknown) {
+    const readMsg = error instanceof Error ? error.message : String(error);
+    if (readMsg.includes('offline') || readMsg.includes('Failed to get document because the client is offline')) {
+      return {
+        success: false,
+        message: 'Perangkat sedang offline atau server Firestore tidak dapat dijangkau. Aplikasi tetap berjalan lokal.',
+        projectId: effectiveProjectId,
+        databaseId: effectiveDbId,
+      };
+    }
+
+    let errorMsg = readMsg;
     if (errorMsg.includes('permission-denied') || errorMsg.includes('Missing or insufficient permissions')) {
-      errorMsg = 'Izin akses ditolak oleh Security Rules. Aturan keamanan telah diperbarui, silakan muat ulang halaman.';
+      errorMsg = 'Izin akses ditolak oleh Security Rules. Silakan login Google terlebih dahulu.';
     } else if (errorMsg.includes('not-found') || errorMsg.includes('database does not exist')) {
-      errorMsg = `Database Firestore tidak ditemukan. Pastikan nama Database ID tepat: ${defaultDbId}`;
+      errorMsg = `Database Firestore tidak ditemukan. Pastikan Database ID tepat: ${effectiveDbId}`;
     } else if (errorMsg.includes('API key not valid') || errorMsg.includes('api-key-not-valid')) {
-      errorMsg = 'Web API Key Firebase tidak valid. Periksa kembali API Key dari Firebase Console.';
+      errorMsg = 'Web API Key Firebase tidak valid.';
     }
 
     return {
@@ -212,7 +193,6 @@ export async function testConnection(customConfig?: CustomFirebaseConfig): Promi
   }
 }
 
-// 6. Hardened Error Handler adhering to FirestoreErrorInfo
 export enum OperationType {
   CREATE = 'create',
   UPDATE = 'update',
@@ -261,76 +241,74 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   throw new Error(JSON.stringify(errInfo));
 }
 
-// 7. Role Determination Logic
 export function getSuperAdminEmail(): string {
   const custom = getCustomFirebaseConfig();
-  return custom?.superAdminEmail?.trim().toLowerCase() || 'syaherkhofsoh@gmail.com';
+  return custom?.superAdminEmail?.trim().toLowerCase() || 'peminjamanlbm@gmail.com';
+}
+
+export function isBootstrappedAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  const normalized = email.toLowerCase();
+  return (
+    normalized === getSuperAdminEmail() ||
+    normalized === 'peminjamanlbm@gmail.com' ||
+    normalized === 'syaherkhofsoh@gmail.com'
+  );
 }
 
 export function determineUserRole(user: User, dbRole?: UserRole): UserRole {
-  if (user.email && user.email.toLowerCase() === getSuperAdminEmail()) {
+  if (isBootstrappedAdminEmail(user.email)) {
     return 'admin';
   }
   return dbRole || 'pemantau';
 }
 
-// 8. Authentication Helpers
 export async function loginWithGoogle(): Promise<AuthUser | null> {
   const loginPromise = signInWithPopup(auth, googleProvider);
   const timeoutPromise = new Promise<never>((_, reject) => {
     setTimeout(() => {
       reject(
         new Error(
-          'Waktu login Google habis (Timeout). Browser HP mungkin memblokir popup Google. Gunakan Login Cepat PIN Admin Madrasah.'
+          'Waktu login Google habis (Timeout). Browser HP mungkin memblokir popup Google. Anda tetap bisa memakai mode lokal dengan PIN.'
         )
       );
-    }, 20000);
+    }, 25000);
   });
 
+  const result = await Promise.race([loginPromise, timeoutPromise]);
+  const user = result.user;
+
+  const userRef = doc(db, 'users', user.uid);
+  const isSuper = isBootstrappedAdminEmail(user.email);
+  let role: UserRole = isSuper ? 'admin' : 'pemantau';
+
   try {
-    const result = await Promise.race([loginPromise, timeoutPromise]);
-    const user = result.user;
-
-    // Check or create user profile
-    const userRef = doc(db, 'users', user.uid);
-    const superAdmin = getSuperAdminEmail();
-    let role: UserRole = 'pemantau';
-    if (user.email && user.email.toLowerCase() === superAdmin) {
-      role = 'admin';
+    const snap = await getDoc(userRef);
+    if (snap.exists()) {
+      const data = snap.data();
+      role = isSuper ? 'admin' : ((data.role as UserRole) || 'pemantau');
+    } else {
+      await setDoc(userRef, {
+        uid: user.uid,
+        email: user.email || '',
+        displayName: user.displayName || '',
+        role,
+        createdAt: new Date().toISOString(),
+      });
     }
-
-    try {
-      const snap = await getDoc(userRef);
-      if (snap.exists()) {
-        const data = snap.data();
-        role = user.email && user.email.toLowerCase() === superAdmin ? 'admin' : (data.role as UserRole) || 'pemantau';
-      } else {
-        await setDoc(userRef, {
-          uid: user.uid,
-          email: user.email,
-          displayName: user.displayName,
-          role,
-          createdAt: new Date().toISOString(),
-        });
-      }
-    } catch (e) {
-      console.warn('Could not sync user profile to Firestore:', e);
-    }
-
-    return {
-      uid: user.uid,
-      email: user.email,
-      displayName: user.displayName,
-      photoURL: user.photoURL,
-      role,
-    };
-  } catch (error) {
-    console.error('Login error:', error);
-    throw error;
+  } catch (e) {
+    console.warn('Could not sync user profile to Firestore:', e);
   }
+
+  return {
+    uid: user.uid,
+    email: user.email,
+    displayName: user.displayName,
+    photoURL: user.photoURL,
+    role,
+  };
 }
 
 export async function logoutUser(): Promise<void> {
   await signOut(auth);
-  await ensureAuthenticatedSession().catch(() => {});
 }

@@ -1,110 +1,149 @@
 {
   "entities": {
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Ruang kerja / database aplikasi terpisah untuk tiap lembaga atau cabang",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 300 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerEmail": { "type": "string", "maxLength": 200 },
+        "memberEmails": { "type": "array" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "name", "ownerUid", "createdAt"]
+    },
     "Santri": {
       "title": "Santri",
       "description": "Data santri anggota perpustakaan",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "nomor": { "type": "number" },
-        "kk": { "type": "string" },
-        "nama": { "type": "string" },
-        "kelas": { "type": "string" },
-        "kamar": { "type": "string" },
+        "kk": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "nama": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "kelas": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "kamar": { "type": "string", "minLength": 1, "maxLength": 80 },
         "status": { "type": "string", "enum": ["aktif", "nonaktif"] },
-        "tglDaftar": { "type": "string" }
+        "tglDaftar": { "type": "string", "maxLength": 32 },
+        "ownerUid": { "type": "string", "maxLength": 128 }
       },
       "required": ["id", "kk", "nama", "kelas", "kamar", "status", "tglDaftar"]
     },
     "Kitab": {
       "title": "Kitab",
-      "description": "Data katalog kitab waqaf",
+      "description": "Data katalog kitab maktabah",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "kode": { "type": "string" },
-        "nama": { "type": "string" },
-        "pengarang": { "type": "string" },
-        "fan": { "type": "string" },
-        "jilid": { "type": "string" },
-        "rak": { "type": "string" },
-        "stok": { "type": "number" },
-        "tersedia": { "type": "number" },
-        "statusWaqaf": { "type": "string", "enum": ["waqaf_umum", "waqaf_khusus", "inventaris_santri"] },
-        "catatan": { "type": "string" }
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kode": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "nama": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "namaArab": { "type": "string", "maxLength": 200 },
+        "jilid": { "type": "string", "maxLength": 64 },
+        "cetakan": { "type": "string", "maxLength": 120 },
+        "kategori": { "type": "string", "maxLength": 80 },
+        "totalStok": { "type": "number" },
+        "stokTersedia": { "type": "number" },
+        "rak": { "type": "string", "maxLength": 64 },
+        "ownerUid": { "type": "string", "maxLength": 128 }
       },
-      "required": ["id", "kode", "nama", "pengarang", "fan", "jilid", "rak", "stok", "tersedia", "statusWaqaf"]
+      "required": ["id", "kode", "nama", "jilid", "cetakan", "kategori", "totalStok", "stokTersedia"]
     },
     "Peminjaman": {
       "title": "Peminjaman",
-      "description": "Transaksi sirkulasi kitab",
+      "description": "Transaksi sirkulasi peminjaman dan pengembalian kitab",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "nomorTransaksi": { "type": "string" },
-        "santriId": { "type": "string" },
-        "santriKK": { "type": "string" },
-        "santriNama": { "type": "string" },
-        "santriKelas": { "type": "string" },
-        "santriKamar": { "type": "string" },
-        "tglPinjam": { "type": "string" },
-        "tglJatuhTempo": { "type": "string" },
-        "tglKembali": { "type": "string" },
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kodeTransaksi": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "santriId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "santriKk": { "type": "string", "maxLength": 64 },
+        "santriNama": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "santriKelas": { "type": "string", "maxLength": 80 },
+        "santriKamar": { "type": "string", "maxLength": 80 },
+        "kitabList": { "type": "array" },
+        "tglPinjam": { "type": "string", "minLength": 8, "maxLength": 32 },
+        "tglJatuhTempo": { "type": "string", "minLength": 8, "maxLength": 32 },
+        "tglKembali": { "type": "string", "maxLength": 32 },
         "status": { "type": "string", "enum": ["dipinjam", "kembali", "terlambat"] },
+        "catatan": { "type": "string", "maxLength": 500 },
         "dendaTazir": { "type": "number" },
-        "namaPetugas": { "type": "string" }
+        "poinTazir": { "type": "string", "maxLength": 300 },
+        "statusDenda": { "type": "string", "enum": ["lunas", "belum", "bebas"] },
+        "petugas": { "type": "string", "maxLength": 120 },
+        "shiftNama": { "type": "string", "maxLength": 120 },
+        "ownerUid": { "type": "string", "maxLength": 128 }
       },
-      "required": ["id", "nomorTransaksi", "santriId", "santriNama", "tglPinjam", "tglJatuhTempo", "status", "dendaTazir"]
+      "required": ["id", "kodeTransaksi", "santriId", "santriNama", "kitabList", "tglPinjam", "tglJatuhTempo", "status", "dendaTazir", "petugas"]
     },
     "Pengaturan": {
       "title": "Pengaturan",
-      "description": "Konfigurasi instansi dan sistem perpustakaan",
+      "description": "Konfigurasi instansi, tarif denda, dan shift maktabah",
       "type": "object",
       "properties": {
-        "namaMadrasah": { "type": "string" },
-        "pesantren": { "type": "string" },
-        "alamat": { "type": "string" },
-        "telepon": { "type": "string" },
-        "maksimalPinjam": { "type": "number" },
-        "durasiPinjamHari": { "type": "number" },
-        "tarifDendaPerHari": { "type": "number" },
-        "sanksiTazir": { "type": "string" }
+        "namaMadrasah": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "subJudul": { "type": "string", "maxLength": 200 },
+        "pesantren": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "alamat": { "type": "string", "maxLength": 300 },
+        "telepon": { "type": "string", "maxLength": 64 },
+        "logoUrl": { "type": "string", "maxLength": 350000 },
+        "namaPetugas": { "type": "string", "maxLength": 120 },
+        "lamaPinjamHari": { "type": "number" },
+        "maxPinjamBuku": { "type": "number" },
+        "dendaPerHari": { "type": "number" },
+        "sanksiTazir": { "type": "string", "maxLength": 300 },
+        "formatStruk": { "type": "string", "enum": ["58mm", "80mm"] },
+        "autoPrintReceipt": { "type": "boolean" },
+        "pesanKakiStruk": { "type": "string", "maxLength": 300 },
+        "daftarShift": { "type": "array" },
+        "daftarKasir": { "type": "array" },
+        "pinAdmin": { "type": "string", "maxLength": 16 },
+        "pinPengurus": { "type": "string", "maxLength": 16 },
+        "ownerUid": { "type": "string", "maxLength": 128 }
       },
-      "required": ["namaMadrasah", "pesantren", "maksimalPinjam", "durasiPinjamHari"]
+      "required": ["namaMadrasah", "pesantren", "lamaPinjamHari", "maxPinjamBuku", "dendaPerHari", "formatStruk"]
     },
     "UserProfile": {
       "title": "UserProfile",
       "description": "Data profil akun dan role pengguna",
       "type": "object",
       "properties": {
-        "uid": { "type": "string" },
-        "email": { "type": "string" },
-        "displayName": { "type": "string" },
-        "role": { "type": "string", "enum": ["admin", "kasir", "pemantau"] }
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "kasir", "pemantau"] },
+        "createdAt": { "type": "string", "maxLength": 64 }
       },
-      "required": ["uid", "email", "role"]
+      "required": ["uid", "role"]
     }
   },
   "firestore": {
-    "/santri/{santriId}": {
+    "/workspaces/{workspaceId}": {
+      "schema": "Workspace",
+      "description": "Metadata aplikasi/database maktabah (mendukung banyak aplikasi/cabang)"
+    },
+    "/workspaces/{workspaceId}/santri/{santriId}": {
       "schema": "Santri",
-      "description": "Daftar santri pondok"
+      "description": "Daftar santri pada workspace tertentu"
     },
-    "/kitab/{kitabId}": {
+    "/workspaces/{workspaceId}/kitab/{kitabId}": {
       "schema": "Kitab",
-      "description": "Katalog kitab perpustakaan"
+      "description": "Katalog kitab pada workspace tertentu"
     },
-    "/peminjaman/{peminjamanId}": {
+    "/workspaces/{workspaceId}/peminjaman/{peminjamanId}": {
       "schema": "Peminjaman",
-      "description": "Sirkulasi peminjaman dan pengembalian kitab"
+      "description": "Sirkulasi peminjaman dan pengembalian kitab pada workspace tertentu"
     },
-    "/pengaturan/{configId}": {
+    "/workspaces/{workspaceId}/pengaturan/{configId}": {
       "schema": "Pengaturan",
-      "description": "Pengaturan instansi perpustakaan"
+      "description": "Pengaturan madrasah pada workspace tertentu"
     },
     "/users/{userId}": {
       "schema": "UserProfile",
-      "description": "Data role pengguna sistem"
+      "description": "Data profil dan role pengguna (terisolasi per pemilik akun)"
     }
   }
 }

@@ -217,55 +217,48 @@ export const SantriView: React.FC<SantriViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="bg-white rounded-2xl p-5 shadow-xs border border-stone-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="glass-card p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-base font-bold text-stone-900">Database Siswa / Santri Pondok Pesantren</h2>
-            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800">
-              {santriList.length} Santri
-            </span>
-          </div>
+          <h2 className="text-base font-bold text-stone-900 tabular-nums">
+            Database Santri <span className="text-emerald-700 font-semibold">· {santriList.length} Santri</span>
+          </h2>
           <p className="text-xs text-stone-500 mt-0.5">
-            Identitas terstruktur: Nomor Urut, Nama, Kelas, Kamar, dan Nomor KK (berbasis QR Code kartu).
+            Nomor urut, nama, kelas, kamar, dan nomor KK (berbasis QR Code kartu).
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Direct Download Excel Template */}
           <button
             onClick={downloadSantriTemplate}
-            className="px-3.5 py-2 rounded-xl border border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+            className="px-3.5 py-2 rounded-xl border border-emerald-900/15 bg-white/75 hover:bg-white text-stone-700 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
             title="Unduh Contoh Format Template Excel untuk diisi massal"
           >
-            <Download className="w-3.5 h-3.5 text-blue-700" />
-            <span>Template Excel</span>
+            <Download className="w-3.5 h-3.5 text-emerald-700" />
+            <span>Template</span>
           </button>
 
-          {/* Import Excel */}
           {userRole !== 'pemantau' && (
             <button
               onClick={onOpenImport}
-              className="px-3.5 py-2 rounded-xl border border-stone-300 bg-stone-50 hover:bg-stone-100 text-stone-800 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+              className="px-3.5 py-2 rounded-xl border border-emerald-900/15 bg-white/75 hover:bg-white text-stone-800 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
             >
-              <Upload className="w-3.5 h-3.5 text-stone-600" />
-              <span>Impor Excel/CSV</span>
+              <Upload className="w-3.5 h-3.5 text-emerald-700" />
+              <span>Impor</span>
             </button>
           )}
 
-          {/* Export Excel */}
           <button
             onClick={exportSantriToExcel}
-            className="px-3.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+            className="px-3.5 py-2 rounded-xl border border-emerald-700/20 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-900 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
-            <span>Ekspor Excel</span>
+            <span>Ekspor</span>
           </button>
 
-          {/* Add Santri */}
           {userRole !== 'pemantau' && (
             <button
               onClick={openAddModal}
-              className="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition active:scale-95 cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition active:scale-95 cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
               <span>Tambah Santri</span>
@@ -275,30 +268,30 @@ export const SantriView: React.FC<SantriViewProps> = ({
       </div>
 
       {/* Search Bar */}
-      <div className="flex justify-between items-center">
+      <div className="flex justify-between items-center gap-3">
         <div className="relative w-full max-w-md">
           <Search className="w-4 h-4 absolute left-3.5 top-2.5 text-stone-400" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari berdasarkan nama, nomor KK, kelas, kamar, atau WA..."
-            className="w-full pl-9 pr-3 py-2 text-xs border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-white"
+            placeholder="Cari nama, nomor KK, kelas, atau kamar..."
+            className="w-full pl-9 pr-3 py-2 text-xs glass-input"
           />
         </div>
-        <span className="text-xs text-stone-500 hidden sm:inline">
-          Ditemukan {processedSantri.length} santri (Klik judul kolom untuk menyortir)
+        <span className="text-xs text-stone-500 hidden sm:inline tabular-nums">
+          {processedSantri.length} santri ditemukan
         </span>
       </div>
 
-      {/* Santri Table (Tanpa Foto & Tanpa Alamat, dengan Nomor dan Clickable Sort Headers) */}
+      {/* Santri Table */}
       <div
         ref={tableTopRef}
-        className="bg-white rounded-2xl shadow-xs border border-stone-200 overflow-hidden scroll-mt-20"
+        className="glass-card overflow-hidden scroll-mt-20"
       >
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead className="bg-stone-50 border-b border-stone-200 text-stone-700 font-bold uppercase text-[11px] tracking-wider select-none">
+          <table className="w-full text-left border-collapse text-xs tabular-nums">
+            <thead className="bg-emerald-950/[0.03] border-b border-emerald-900/10 text-stone-600 font-semibold text-[11px] select-none">
               <tr>
                 {/* No Header */}
                 <th
@@ -455,9 +448,9 @@ export const SantriView: React.FC<SantriViewProps> = ({
 
       {/* Add / Edit Santri Modal */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto no-print">
-          <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-stone-200 overflow-hidden flex flex-col">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-stone-50">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-emerald-950/55 backdrop-blur-sm p-4 overflow-y-auto no-print">
+          <div className="w-full max-w-lg glass-modal overflow-hidden flex flex-col">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-emerald-900/10 bg-emerald-950/[0.03]">
               <h3 className="text-base font-bold text-stone-900">
                 {editingSantri ? 'Edit Data Santri' : 'Tambah Santri Baru'}
               </h3>

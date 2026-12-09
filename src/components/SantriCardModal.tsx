@@ -51,24 +51,14 @@ export const SantriCardModal: React.FC<SantriCardModalProps> = ({
       {/* Header: Logo, Madrasah Title */}
       <div className="flex items-center justify-between border-b-2 border-emerald-600/30 pb-2">
         <div className="flex items-center gap-3">
-          {/* Logo Madrasah or Default Salaf Emblem */}
-          {pengaturan.logoUrl ? (
-            <div className="w-12 h-12 rounded-xl bg-white border border-emerald-200 p-1 flex items-center justify-center flex-shrink-0 shadow-xs">
-              <img
-                src={pengaturan.logoUrl}
-                alt="Logo Madrasah"
-                className="max-w-full max-h-full object-contain"
-              />
-            </div>
-          ) : (
-            <div className="w-12 h-12 rounded-xl border-2 border-emerald-800 flex items-center justify-center bg-emerald-50 text-emerald-900 p-1 flex-shrink-0 shadow-xs">
-              <div className="text-center leading-none">
-                <span className="block text-[8px] font-bold font-arabic">معهد</span>
-                <span className="block text-[9px] font-black">SALAFI</span>
-                <span className="block text-[6px]">MAKTABAH</span>
-              </div>
-            </div>
-          )}
+          {/* Logo Madrasah / Pesantren */}
+          <div className="w-12 h-12 rounded-xl bg-white border border-emerald-200 p-1 flex items-center justify-center flex-shrink-0 shadow-xs">
+            <img
+              src={pengaturan.logoUrl || '/logo.png'}
+              alt="Logo Madrasah"
+              className="max-w-full max-h-full object-contain"
+            />
+          </div>
 
           <div>
             <div className="font-arabic text-emerald-900 text-xs font-bold tracking-wide">

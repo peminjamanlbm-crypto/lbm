@@ -3,6 +3,8 @@
 @layer base {
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: #eef6f1;
+    color: #0f291e;
   }
 }
 
@@ -12,6 +14,71 @@
 
 .font-mono {
   font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Emerald Glassmorphism Surface System */
+.app-emerald-canvas {
+  background-color: #eef6f1;
+  background-image:
+    radial-gradient(at 12% 8%, rgba(16, 185, 129, 0.14) 0px, transparent 48%),
+    radial-gradient(at 88% 12%, rgba(20, 184, 166, 0.12) 0px, transparent 44%),
+    radial-gradient(at 50% 95%, rgba(6, 95, 70, 0.08) 0px, transparent 55%);
+  background-attachment: fixed;
+}
+
+.glass-header {
+  background: rgba(3, 46, 35, 0.86);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border-bottom: 1px solid rgba(110, 231, 183, 0.16);
+  box-shadow: 0 10px 32px -12px rgba(2, 44, 34, 0.28);
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.74);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  box-shadow:
+    0 10px 30px -12px rgba(6, 78, 59, 0.09),
+    0 1px 3px rgba(6, 78, 59, 0.04);
+  border-radius: 1.5rem;
+}
+
+.glass-subtle {
+  background: rgba(236, 253, 245, 0.56);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(6, 95, 70, 0.1);
+  border-radius: 1rem;
+}
+
+.glass-modal {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow: 0 24px 64px -16px rgba(2, 44, 34, 0.32);
+  border-radius: 1.75rem;
+}
+
+.glass-input {
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(6, 78, 59, 0.14);
+  border-radius: 0.85rem;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.glass-input:focus {
+  background: #ffffff;
+  border-color: #059669;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+  outline: none;
 }
 
 /* Print Styles for POS Thermal Receipt (58mm / 80mm) and Documents */
@@ -21,13 +88,22 @@
     margin: 4mm 6mm;
   }
 
-  body {
+  body,
+  .app-emerald-canvas {
     background: #ffffff !important;
+    background-image: none !important;
     color: #000000 !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
-  
+
+  .glass-card,
+  .glass-subtle {
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+  }
+
   /* Hide non-printable elements */
   .no-print, header, nav, footer {
     display: none !important;
@@ -107,5 +183,5 @@
 }
 
 .animate-dialog-in {
-  animation: dialog-in 0.18s ease-out;
+  animation: dialog-in 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
