@@ -1,0 +1,6 @@
+{
+  "name": "Maktabah Salafiyah - Peminjaman Kitab",
+  "description": "Sistem peminjaman kitab madrasah pesantren salaf offline-first realtime, scan QR Code KK santri, cetak kasir thermal, notifikasi keterlambatan, dan ekspor impor Excel/PDF.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

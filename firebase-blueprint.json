@@ -1,0 +1,110 @@
+{
+  "entities": {
+    "Santri": {
+      "title": "Santri",
+      "description": "Data santri anggota perpustakaan",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "nomor": { "type": "number" },
+        "kk": { "type": "string" },
+        "nama": { "type": "string" },
+        "kelas": { "type": "string" },
+        "kamar": { "type": "string" },
+        "status": { "type": "string", "enum": ["aktif", "nonaktif"] },
+        "tglDaftar": { "type": "string" }
+      },
+      "required": ["id", "kk", "nama", "kelas", "kamar", "status", "tglDaftar"]
+    },
+    "Kitab": {
+      "title": "Kitab",
+      "description": "Data katalog kitab waqaf",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "kode": { "type": "string" },
+        "nama": { "type": "string" },
+        "pengarang": { "type": "string" },
+        "fan": { "type": "string" },
+        "jilid": { "type": "string" },
+        "rak": { "type": "string" },
+        "stok": { "type": "number" },
+        "tersedia": { "type": "number" },
+        "statusWaqaf": { "type": "string", "enum": ["waqaf_umum", "waqaf_khusus", "inventaris_santri"] },
+        "catatan": { "type": "string" }
+      },
+      "required": ["id", "kode", "nama", "pengarang", "fan", "jilid", "rak", "stok", "tersedia", "statusWaqaf"]
+    },
+    "Peminjaman": {
+      "title": "Peminjaman",
+      "description": "Transaksi sirkulasi kitab",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "nomorTransaksi": { "type": "string" },
+        "santriId": { "type": "string" },
+        "santriKK": { "type": "string" },
+        "santriNama": { "type": "string" },
+        "santriKelas": { "type": "string" },
+        "santriKamar": { "type": "string" },
+        "tglPinjam": { "type": "string" },
+        "tglJatuhTempo": { "type": "string" },
+        "tglKembali": { "type": "string" },
+        "status": { "type": "string", "enum": ["dipinjam", "kembali", "terlambat"] },
+        "dendaTazir": { "type": "number" },
+        "namaPetugas": { "type": "string" }
+      },
+      "required": ["id", "nomorTransaksi", "santriId", "santriNama", "tglPinjam", "tglJatuhTempo", "status", "dendaTazir"]
+    },
+    "Pengaturan": {
+      "title": "Pengaturan",
+      "description": "Konfigurasi instansi dan sistem perpustakaan",
+      "type": "object",
+      "properties": {
+        "namaMadrasah": { "type": "string" },
+        "pesantren": { "type": "string" },
+        "alamat": { "type": "string" },
+        "telepon": { "type": "string" },
+        "maksimalPinjam": { "type": "number" },
+        "durasiPinjamHari": { "type": "number" },
+        "tarifDendaPerHari": { "type": "number" },
+        "sanksiTazir": { "type": "string" }
+      },
+      "required": ["namaMadrasah", "pesantren", "maksimalPinjam", "durasiPinjamHari"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Data profil akun dan role pengguna",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "kasir", "pemantau"] }
+      },
+      "required": ["uid", "email", "role"]
+    }
+  },
+  "firestore": {
+    "/santri/{santriId}": {
+      "schema": "Santri",
+      "description": "Daftar santri pondok"
+    },
+    "/kitab/{kitabId}": {
+      "schema": "Kitab",
+      "description": "Katalog kitab perpustakaan"
+    },
+    "/peminjaman/{peminjamanId}": {
+      "schema": "Peminjaman",
+      "description": "Sirkulasi peminjaman dan pengembalian kitab"
+    },
+    "/pengaturan/{configId}": {
+      "schema": "Pengaturan",
+      "description": "Pengaturan instansi perpustakaan"
+    },
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Data role pengguna sistem"
+    }
+  }
+}

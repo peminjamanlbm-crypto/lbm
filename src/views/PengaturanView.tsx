@@ -1,0 +1,985 @@
+import React, { useState } from 'react';
+import { PengaturanMadrasah, ShiftKasir, UserKasir, UserRole } from '../types';
+import { savePengaturan, backupFullDataAsJSON, restoreDataFromJSON, resetToDefaultData } from '../lib/storage';
+import { getAdminPin, setAdminPin } from '../lib/adminPin';
+import { DEFAULT_PENGURUS_PIN } from '../lib/pengurusPin';
+import { askConfirm, showAlert } from '../lib/dialogs';
+import { sound } from '../lib/audio';
+import {
+  Settings,
+  Building,
+  Clock,
+  Printer,
+  Database,
+  Save,
+  RotateCcw,
+  Download,
+  Upload,
+  Check,
+  Shield,
+  Image as ImageIcon,
+  Trash2,
+  Plus,
+  KeyRound,
+  UserCheck,
+  Eye,
+  EyeOff,
+  Lock,
+} from 'lucide-react';
+
+interface PengaturanViewProps {
+  pengaturan: PengaturanMadrasah;
+  userRole?: UserRole;
+  onUpdatePengaturan: (newSettings: PengaturanMadrasah) => void;
+  onRefreshAllData: () => void;
+}
+
+export const PengaturanView: React.FC<PengaturanViewProps> = ({
+  pengaturan,
+  userRole = 'admin',
+  onUpdatePengaturan,
+  onRefreshAllData,
+}) => {
+  const [formData, setFormData] = useState<PengaturanMadrasah>(() => ({
+    ...pengaturan,
+    pinAdmin: pengaturan.pinAdmin || getAdminPin(),
+    pinPengurus: pengaturan.pinPengurus || DEFAULT_PENGURUS_PIN,
+  }));
+  const [saveSuccess, setSaveSuccess] = useState(false);
+  const [showAdminPin, setShowAdminPin] = useState(false);
+  const [showPengurusPin, setShowPengurusPin] = useState(false);
+
+  // New Shift form state
+  const [newShiftNama, setNewShiftNama] = useState('');
+  const [newShiftMulai, setNewShiftMulai] = useState('07:30');
+  const [newShiftSelesai, setNewShiftSelesai] = useState('11:30');
+
+  // New Cashier form state
+  const [newKasirNama, setNewKasirNama] = useState('');
+  const [newKasirUsername, setNewKasirUsername] = useState('');
+  const [newKasirPin, setNewKasirPin] = useState('1234');
+  const [newKasirRole, setNewKasirRole] = useState<'petugas' | 'kepala_maktabah'>('petugas');
+
+  const handleChange = (field: keyof PengaturanMadrasah, value: any) => {
+    setFormData((prev) => ({
+      ...prev,
+      [field]: value,
+    }));
+  };
+
+  // Process & resize uploaded logo to base64
+  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      if (!file.type.startsWith('image/')) {
+        showAlert('File harus berupa gambar (PNG, JPG, JPEG, SVG, WebP).', {
+          title: 'Format Tidak Didukung',
+          variant: 'warning',
+        });
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          // Resize image to max 400x400 to keep it crisp and lightweight for localStorage
+          const canvas = document.createElement('canvas');
+          let width = img.width;
+          let height = img.height;
+          const maxDim = 400;
+
+          if (width > maxDim || height > maxDim) {
+            if (width > height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, width, height);
+            const base64Url = canvas.toDataURL(file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.9);
+            handleChange('logoUrl', base64Url);
+            sound.playBeep();
+          }
+        };
+        img.src = event.target?.result as string;
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleRemoveLogo = async () => {
+    const confirmed = await askConfirm({
+      title: 'Hapus Logo Madrasah',
+      message: 'Logo madrasah akan dihapus dan kembali ke lambang standar. Lanjutkan?',
+      confirmLabel: 'Ya, Hapus Logo',
+    });
+    if (confirmed) {
+      handleChange('logoUrl', undefined);
+      sound.playBeep();
+      showAlert('Logo madrasah dikembalikan ke lambang standar.', {
+        title: 'Logo Dihapus',
+        variant: 'success',
+      });
+    }
+  };
+
+  // Add new shift
+  const handleAddShift = () => {
+    if (!newShiftNama.trim()) {
+      showAlert('Nama shift wajib diisi.', { title: 'Data Belum Lengkap', variant: 'warning' });
+      return;
+    }
+    const newShift: ShiftKasir = {
+      id: `sh-${Date.now()}`,
+      namaShift: newShiftNama.trim(),
+      jamMulai: newShiftMulai,
+      jamSelesai: newShiftSelesai,
+    };
+    const current = formData.daftarShift || [];
+    handleChange('daftarShift', [...current, newShift]);
+    setNewShiftNama('');
+    sound.playBeep();
+  };
+
+  const handleDeleteShift = (id: string) => {
+    const current = formData.daftarShift || [];
+    handleChange('daftarShift', current.filter((s) => s.id !== id));
+    sound.playBeep();
+  };
+
+  // Add new cashier
+  const handleAddKasir = () => {
+    if (!newKasirNama.trim() || !newKasirUsername.trim()) {
+      showAlert('Nama petugas dan username wajib diisi.', {
+        title: 'Data Belum Lengkap',
+        variant: 'warning',
+      });
+      return;
+    }
+    const newKasir: UserKasir = {
+      id: `usr-${Date.now()}`,
+      nama: newKasirNama.trim(),
+      username: newKasirUsername.trim().toLowerCase(),
+      pin: newKasirPin.trim() || '1234',
+      role: newKasirRole,
+    };
+    const current = formData.daftarKasir || [];
+    handleChange('daftarKasir', [...current, newKasir]);
+    setNewKasirNama('');
+    setNewKasirUsername('');
+    setNewKasirPin('1234');
+    sound.playBeep();
+  };
+
+  const handleDeleteKasir = (id: string) => {
+    const current = formData.daftarKasir || [];
+    if (current.length <= 1) {
+      showAlert('Minimal harus ada 1 petugas kasir terdaftar.', {
+        title: 'Tidak Dapat Dihapus',
+        variant: 'warning',
+      });
+      return;
+    }
+    handleChange('daftarKasir', current.filter((u) => u.id !== id));
+    sound.playBeep();
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (userRole !== 'admin') {
+      showAlert('Hanya Admin yang dapat menyimpan pengaturan dan PIN.', {
+        title: 'Akses Ditolak',
+        variant: 'warning',
+      });
+      return;
+    }
+
+    const pinAdmin = (formData.pinAdmin || '').trim();
+    const pinPengurus = (formData.pinPengurus || '').trim();
+    const pinPattern = /^\d{4,12}$/;
+
+    if (!pinPattern.test(pinAdmin)) {
+      showAlert('PIN Admin harus berupa 4–12 digit angka.', {
+        title: 'PIN Admin Tidak Valid',
+        variant: 'warning',
+      });
+      return;
+    }
+    if (!pinPattern.test(pinPengurus)) {
+      showAlert('PIN Pengurus harus berupa 4–12 digit angka.', {
+        title: 'PIN Pengurus Tidak Valid',
+        variant: 'warning',
+      });
+      return;
+    }
+
+    const payload: PengaturanMadrasah = { ...formData, pinAdmin, pinPengurus };
+    setFormData(payload);
+    savePengaturan(payload);
+    setAdminPin(pinAdmin);
+    onUpdatePengaturan(payload);
+    sound.playSuccess();
+    setSaveSuccess(true);
+    setTimeout(() => setSaveSuccess(false), 3000);
+  };
+
+  const handleRestoreFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        try {
+          const jsonText = event.target?.result as string;
+          const ok = restoreDataFromJSON(jsonText);
+          if (ok) {
+            sound.playSuccess();
+            showAlert('Semua data cadangan berhasil dipulihkan ke sistem.', {
+              title: 'Pemulihan Berhasil',
+              variant: 'success',
+            });
+            onRefreshAllData();
+          } else {
+            showAlert('File cadangan tidak valid atau rusak. Pastikan file berasal dari menu unduh cadangan.', {
+              title: 'Pemulihan Gagal',
+              variant: 'error',
+            });
+          }
+        } catch (err) {
+          showAlert('Terjadi kesalahan saat membaca file cadangan.', {
+            title: 'Pemulihan Gagal',
+            variant: 'error',
+          });
+        }
+      };
+      reader.readAsText(file);
+    }
+  };
+
+  const handleResetData = async () => {
+    const confirmed = await askConfirm({
+      title: 'Reset Seluruh Database?',
+      message:
+        'Seluruh data akan diganti dengan data contoh awal Pondok Pesantren Lirboyo. Semua data santri, kitab, dan peminjaman yang Anda tambahkan akan hilang dan tidak dapat dikembalikan.',
+      confirmLabel: 'Ya, Reset Database',
+      cancelLabel: 'Batal, Aman',
+    });
+    if (confirmed) {
+      resetToDefaultData();
+      sound.playBeep();
+      onRefreshAllData();
+      showAlert('Database berhasil direset ke data contoh awal.', {
+        title: 'Reset Berhasil',
+        variant: 'success',
+      });
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {userRole !== 'admin' && (
+        <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-900 flex items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-xl bg-amber-200 text-amber-800">
+              <Lock className="w-5 h-5" />
+            </div>
+            <div>
+              <h4 className="text-xs font-black">Akses Pengaturan Dibatasi (Hanya Admin)</h4>
+              <p className="text-[11px] text-amber-800 mt-0.5">
+                Konfigurasi lembaga, tarif ta'zir, dan reset database hanya dapat diubah oleh <strong>Admin Utama</strong>. Anda saat ini aktif sebagai <strong>{userRole === 'kasir' ? 'Kasir (PC Madrasah)' : 'Pemantau (HP Pengurus)'}</strong>.
+              </p>
+            </div>
+          </div>
+          <span className="hidden sm:inline px-3 py-1 bg-amber-200 text-amber-900 rounded-lg text-xs font-bold font-mono">
+            HANYA BACA
+          </span>
+        </div>
+      )}
+
+      {/* Top Banner */}
+      <div className="bg-white rounded-2xl p-5 shadow-xs border border-stone-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-base font-bold text-stone-900">
+            Pengaturan Lengkap Sistem LBM MHMTQ
+          </h2>
+          <p className="text-xs text-stone-500 mt-0.5">
+            Konfigurasi logo lembaga, identitas madrasah, shift kasir, akun petugas, kebijakan ta'zir, dan cadangan data.
+          </p>
+        </div>
+
+        {saveSuccess && (
+          <div className="px-3 py-1.5 rounded-xl bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-bold flex items-center gap-1.5 animate-bounce">
+            <Check className="w-4 h-4 text-emerald-700" />
+            <span>Pengaturan Berhasil Disimpan!</span>
+          </div>
+        )}
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-6">
+        {/* SECTION: IMPORT LOGO RESMI MADRASAH */}
+        <div className="bg-white rounded-2xl p-6 shadow-xs border border-stone-200 space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+            <div className="flex items-center gap-2">
+              <ImageIcon className="w-5 h-5 text-emerald-800" />
+              <div>
+                <h3 className="text-sm font-bold text-stone-900">
+                  Logo Resmi Madrasah / Pondok Pesantren
+                </h3>
+                <p className="text-[11px] text-stone-500">
+                  Logo ini otomatis tampil di <strong>Header Aplikasi</strong>, <strong>Struk Kasir Thermal</strong>, <strong>Kop Laporan PDF</strong>, dan <strong>Kartu Anggota Santri</strong>.
+                </p>
+              </div>
+            </div>
+
+            {formData.logoUrl && (
+              <button
+                type="button"
+                onClick={handleRemoveLogo}
+                className="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold flex items-center gap-1.5 border border-red-200 transition cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Hapus Logo</span>
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            {/* Upload Area */}
+            <div className="lg:col-span-5">
+              <div
+                onClick={() => document.getElementById('logo-file-input')?.click()}
+                className="border-2 border-dashed border-emerald-600/40 hover:border-emerald-600 bg-emerald-50/40 hover:bg-emerald-50/80 rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition group"
+              >
+                <input
+                  id="logo-file-input"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                  onChange={handleLogoUpload}
+                  className="hidden"
+                />
+                <div className="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center mb-3 group-hover:scale-105 transition">
+                  <Upload className="w-6 h-6" />
+                </div>
+                <div className="text-xs font-bold text-stone-900">
+                  {formData.logoUrl ? 'Klik untuk Mengganti Logo' : 'Klik untuk Unggah / Import Logo'}
+                </div>
+                <p className="text-[11px] text-stone-500 mt-1">
+                  Format PNG, JPG, atau SVG (Ukuran optimal 400x400 px, latar transparan disarankan)
+                </p>
+              </div>
+            </div>
+
+            {/* Live Previews */}
+            <div className="lg:col-span-7 bg-stone-50 p-4 rounded-xl border border-stone-200">
+              <div className="text-[11px] font-bold text-stone-600 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                <Eye className="w-3.5 h-3.5" />
+                <span>Pratinjau Otomatis di Berbagai Bagian:</span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {/* 1. App Header Preview */}
+                <div className="bg-emerald-950 p-2.5 rounded-xl text-center border border-emerald-900">
+                  <span className="text-[9px] font-bold text-emerald-300 block mb-1">Header Aplikasi</span>
+                  <div className="w-10 h-10 mx-auto rounded-lg bg-white p-1 flex items-center justify-center shadow-xs">
+                    {formData.logoUrl ? (
+                      <img src={formData.logoUrl} alt="Logo" className="max-w-full max-h-full object-contain" />
+                    ) : (
+                      <span className="text-[8px] font-arabic font-bold text-emerald-900">مكتبة</span>
+                    )}
+                  </div>
+                </div>
+
+                {/* 2. Receipt Preview */}
+                <div className="bg-white p-2.5 rounded-xl text-center border border-stone-300 font-mono">
+                  <span className="text-[9px] font-bold text-stone-600 block mb-1">Struk Kasir</span>
+                  <div className="w-10 h-10 mx-auto bg-stone-100 p-1 flex items-center justify-center border border-dashed border-stone-300">
+                    {formData.logoUrl ? (
+                      <img src={formData.logoUrl} alt="Logo" className="max-w-full max-h-full object-contain grayscale" />
+                    ) : (
+                      <span className="text-[8px] font-bold">LOGO</span>
+                    )}
+                  </div>
+                </div>
+
+                {/* 3. Report Kop Preview */}
+                <div className="bg-white p-2.5 rounded-xl text-center border border-stone-300">
+                  <span className="text-[9px] font-bold text-stone-600 block mb-1">Kop Laporan PDF</span>
+                  <div className="w-10 h-10 mx-auto bg-stone-50 p-1 flex items-center justify-center border border-stone-200">
+                    {formData.logoUrl ? (
+                      <img src={formData.logoUrl} alt="Logo" className="max-w-full max-h-full object-contain" />
+                    ) : (
+                      <span className="text-[8px] font-bold text-stone-700">KOP</span>
+                    )}
+                  </div>
+                </div>
+
+                {/* 4. Santri Card Preview */}
+                <div className="bg-blue-50 p-2.5 rounded-xl text-center border border-blue-200">
+                  <span className="text-[9px] font-bold text-blue-800 block mb-1">Kartu Santri</span>
+                  <div className="w-10 h-10 mx-auto rounded-full bg-white p-1 flex items-center justify-center border border-blue-300 shadow-xs">
+                    {formData.logoUrl ? (
+                      <img src={formData.logoUrl} alt="Logo" className="max-w-full max-h-full object-contain" />
+                    ) : (
+                      <span className="text-[8px] font-bold text-blue-900">KTA</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 1: Identitas Madrasah */}
+        <div className="bg-white rounded-2xl p-6 shadow-xs border border-stone-200 space-y-4">
+          <div className="flex items-center gap-2 pb-3 border-b border-stone-100">
+            <Building className="w-5 h-5 text-emerald-800" />
+            <h3 className="text-sm font-bold text-stone-900">
+              1. Identitas Madrasah & Pondok Pesantren
+            </h3>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-stone-700 mb-1">
+                Nama Madrasah / Maktabah
+              </label>
+              <input
+                type="text"
+                required
+                value={formData.namaMadrasah}
+                onChange={(e) => handleChange('namaMadrasah', e.target.value)}
+                className="w-full px-3.5 py-2 text-xs border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-stone-50"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-stone-700 mb-1">
+                Nama Lembaga / Pondok Pesantren
+              </label>
+              <input
+                type="text"
+                required
+                value={formData.pesantren}
+                onChange={(e) => handleChange('pesantren', e.target.value)}
+                className="w-full px-3.5 py-2 text-xs border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-stone-50"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-stone-700 mb-1">
+                Subjudul / Motto Maktabah
+              </label>
+              <input
+                type="text"
+                value={formData.subJudul}
+                onChange={(e) => handleChange('subJudul', e.target.value)}
+                className="w-full px-3.5 py-2 text-xs border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-stone-50"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-stone-700 mb-1">
+                Nama Petugas Kasir Default
+              </label>
+              <input
+                type="text"
+                required
+                value={formData.namaPetugas}
+                onChange={(e) => handleChange('namaPetugas', e.target.value)}
+                className="w-full px-3.5 py-2 text-xs border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-stone-50"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-stone-700 mb-1">
+                Alamat Madrasah / Pesantren
+              </label>
+              <input
+                type="text"
+                value={formData.alamat}
+                onChange={(e) => handleChange('alamat', e.target.value)}
+                className="w-full px-3.5 py-2 text-xs border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-stone-50"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-stone-700 mb-1">
+                Nomor Telepon Kantor Madrasah
+              </label>
+              <input
+                type="text"
+                value={formData.telepon}
+                onChange={(e) => handleChange('telepon', e.target.value)}
+                className="w-full px-3.5 py-2 text-xs border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-stone-50"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Section 2: Pengaturan Shift Kasir */}
+        <div className="bg-white rounded-2xl p-6 shadow-xs border border-stone-200 space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+            <div className="flex items-center gap-2">
+              <Clock className="w-5 h-5 text-emerald-800" />
+              <div>
+                <h3 className="text-sm font-bold text-stone-900">
+                  2. Jadwal & Shift Tugas Kasir Maktabah
+                </h3>
+                <p className="text-[11px] text-stone-500">
+                  Atur pembagian jam shift kasir sirkulasi santri (Pagi/Siang/Malam).
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* List of Shifts */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {(formData.daftarShift || []).map((shift) => (
+              <div
+                key={shift.id}
+                className="p-3.5 rounded-xl border border-stone-200 bg-stone-50 flex items-center justify-between"
+              >
+                <div>
+                  <div className="text-xs font-bold text-stone-900">{shift.namaShift}</div>
+                  <div className="text-[11px] text-emerald-700 font-mono mt-0.5">
+                    {shift.jamMulai} - {shift.jamSelesai} WIB
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteShift(shift.id)}
+                  className="p-1.5 rounded-lg text-stone-400 hover:text-red-700 hover:bg-red-50 transition cursor-pointer"
+                  title="Hapus Shift"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {/* Add Shift Mini Form */}
+          <div className="p-3.5 rounded-xl bg-emerald-50/50 border border-emerald-200 flex flex-col sm:flex-row items-center gap-3">
+            <div className="flex-1 w-full sm:w-auto">
+              <input
+                type="text"
+                placeholder="Nama Shift Baru (contoh: Shift Subuh / Khusus Ujian)"
+                value={newShiftNama}
+                onChange={(e) => setNewShiftNama(e.target.value)}
+                className="w-full px-3 py-2 text-xs border border-stone-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              />
+            </div>
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <input
+                type="time"
+                value={newShiftMulai}
+                onChange={(e) => setNewShiftMulai(e.target.value)}
+                className="px-2.5 py-1.5 text-xs font-mono border border-stone-300 rounded-lg bg-white"
+              />
+              <span className="text-xs text-stone-500">-</span>
+              <input
+                type="time"
+                value={newShiftSelesai}
+                onChange={(e) => setNewShiftSelesai(e.target.value)}
+                className="px-2.5 py-1.5 text-xs font-mono border border-stone-300 rounded-lg bg-white"
+              />
+              <button
+                type="button"
+                onClick={handleAddShift}
+                className="px-3 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Tambah Shift</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 3: Daftar Akun / Petugas Kasir */}
+        <div className="bg-white rounded-2xl p-6 shadow-xs border border-stone-200 space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+            <div className="flex items-center gap-2">
+              <UserCheck className="w-5 h-5 text-emerald-800" />
+              <div>
+                <h3 className="text-sm font-bold text-stone-900">
+                  3. Daftar Akun & Petugas Kasir Maktabah
+                </h3>
+                <p className="text-[11px] text-stone-500">
+                  Petugas yang bertugas mencatat peminjaman dan pengembalian kitab santri.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* List of Cashiers */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {(formData.daftarKasir || []).map((usr) => (
+              <div
+                key={usr.id}
+                className="p-3.5 rounded-xl border border-stone-200 bg-stone-50 flex items-center justify-between"
+              >
+                <div>
+                  <div className="text-xs font-bold text-stone-900">{usr.nama}</div>
+                  <div className="text-[10px] text-stone-500 flex items-center gap-2 mt-0.5">
+                    <span>User: <strong>{usr.username}</strong></span>
+                    <span>•</span>
+                    <span className="font-mono">PIN: {usr.pin}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteKasir(usr.id)}
+                  className="p-1.5 rounded-lg text-stone-400 hover:text-red-700 hover:bg-red-50 transition cursor-pointer"
+                  title="Hapus Petugas"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {/* Add Cashier Mini Form */}
+          <div className="p-3.5 rounded-xl bg-emerald-50/50 border border-emerald-200 grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+            <input
+              type="text"
+              placeholder="Nama Petugas (misal: Ust. Hasan)"
+              value={newKasirNama}
+              onChange={(e) => setNewKasirNama(e.target.value)}
+              className="px-3 py-2 text-xs border border-stone-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            />
+            <input
+              type="text"
+              placeholder="Username (misal: hasan)"
+              value={newKasirUsername}
+              onChange={(e) => setNewKasirUsername(e.target.value)}
+              className="px-3 py-2 text-xs border border-stone-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            />
+            <input
+              type="password"
+              maxLength={6}
+              placeholder="PIN Kasir (misal: 1234)"
+              value={newKasirPin}
+              onChange={(e) => setNewKasirPin(e.target.value)}
+              className="px-3 py-2 text-xs font-mono border border-stone-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            />
+            <button
+              type="button"
+              onClick={handleAddKasir}
+              className="px-3 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1 cursor-pointer transition"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Tambah Petugas</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Section 4: Kebijakan Peminjaman & Ta'zir */}
+        <div className="bg-white rounded-2xl p-6 shadow-xs border border-stone-200 space-y-4">
+          <div className="flex items-center gap-2 pb-3 border-b border-stone-100">
+            <Shield className="w-5 h-5 text-emerald-800" />
+            <h3 className="text-sm font-bold text-stone-900">
+              4. Kebijakan Sirkulasi & Sanksi Ta'zir Salaf
+            </h3>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-stone-700 mb-1">
+                Maksimal Lama Pinjam (Hari)
+              </label>
+              <input
+                type="number"
+                min="1"
+                required
+                value={formData.lamaPinjamHari}
+                onChange={(e) => handleChange('lamaPinjamHari', Number(e.target.value))}
+                className="w-full px-3.5 py-2 text-xs border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-stone-50"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-stone-700 mb-1">
+                Maksimal Kitab per Santri
+              </label>
+              <input
+                type="number"
+                min="1"
+                max="10"
+                required
+                value={formData.maxPinjamBuku}
+                onChange={(e) => handleChange('maxPinjamBuku', Number(e.target.value))}
+                className="w-full px-3.5 py-2 text-xs border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-stone-50"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-stone-700 mb-1">
+                Denda Ta'zir Uang per Hari (Rp)
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="500"
+                required
+                value={formData.dendaPerHari}
+                onChange={(e) => handleChange('dendaPerHari', Number(e.target.value))}
+                className="w-full px-3.5 py-2 text-xs border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-stone-50"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-stone-700 mb-1">
+              Bunyi Ketentuan Ta'zir / Sanksi Pesantren
+            </label>
+            <input
+              type="text"
+              value={formData.sanksiTazir}
+              onChange={(e) => handleChange('sanksiTazir', e.target.value)}
+              placeholder="Contoh: Membaca Surat Yasin 3x di Makam Masyayikh / Denda Rp 1.000 per hari"
+              className="w-full px-3.5 py-2 text-xs border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-stone-50"
+            />
+          </div>
+        </div>
+
+        {/* Section 5: Format Struk Kasir Printer Thermal */}
+        <div className="bg-white rounded-2xl p-6 shadow-xs border border-stone-200 space-y-4">
+          <div className="flex items-center gap-2 pb-3 border-b border-stone-100">
+            <Printer className="w-5 h-5 text-emerald-800" />
+            <h3 className="text-sm font-bold text-stone-900">
+              5. Format Cetak Struk Kasir Thermal
+            </h3>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-stone-700 mb-1">
+                Lebar Kertas Printer Kasir
+              </label>
+              <div className="flex gap-4 mt-2">
+                <label className="flex items-center gap-2 text-xs cursor-pointer">
+                  <input
+                    type="radio"
+                    name="formatStruk"
+                    value="58mm"
+                    checked={formData.formatStruk === '58mm'}
+                    onChange={() => handleChange('formatStruk', '58mm')}
+                  />
+                  <span>58 mm (Printer Kasir Mini / Bluetooth)</span>
+                </label>
+                <label className="flex items-center gap-2 text-xs cursor-pointer">
+                  <input
+                    type="radio"
+                    name="formatStruk"
+                    value="80mm"
+                    checked={formData.formatStruk === '80mm'}
+                    onChange={() => handleChange('formatStruk', '80mm')}
+                  />
+                  <span>80 mm (Printer POS Kasir Standar)</span>
+                </label>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 pt-4">
+              <input
+                type="checkbox"
+                id="autoPrintReceipt"
+                checked={formData.autoPrintReceipt}
+                onChange={(e) => handleChange('autoPrintReceipt', e.target.checked)}
+                className="w-4 h-4 rounded text-emerald-800 focus:ring-emerald-600 cursor-pointer"
+              />
+              <label htmlFor="autoPrintReceipt" className="text-xs font-bold text-stone-700 cursor-pointer">
+                Tampilkan Dialog Cetak Struk Otomatis Saat Selesai Transaksi
+              </label>
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="block text-xs font-bold text-stone-700 mb-1">
+                Pesan Do'a / Catatan Kaki di Struk Kasir
+              </label>
+              <input
+                type="text"
+                value={formData.pesanKakiStruk || ''}
+                onChange={(e) => handleChange('pesanKakiStruk', e.target.value)}
+                placeholder="Contoh: Semoga Berkah Ilmu & Manfaat. Harap menjaga kitab dengan adab santri."
+                className="w-full px-3.5 py-2 text-xs border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-stone-50"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Section 6: Keamanan PIN Akses */}
+        <div className="bg-white rounded-2xl p-6 shadow-xs border border-stone-200 space-y-4">
+          <div className="flex items-center gap-2 pb-3 border-b border-stone-100">
+            <KeyRound className="w-5 h-5 text-emerald-800" />
+            <h3 className="text-sm font-bold text-stone-900">
+              6. Keamanan PIN Akses Aplikasi
+            </h3>
+          </div>
+
+          <p className="text-xs text-stone-600 leading-relaxed">
+            PIN disimpan bersama pengaturan madrasah sehingga otomatis berlaku di semua perangkat yang tersinkronisasi. Gunakan 4–12 digit angka dan simpan dengan tombol <strong>Simpan Semua Pengaturan</strong>.
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* PIN Admin */}
+            <div className="space-y-2 rounded-xl border border-purple-200 bg-purple-50/50 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="pin-admin-input" className="text-xs font-bold text-stone-800 flex items-center gap-1.5">
+                  <Shield className="w-4 h-4 text-purple-700" />
+                  <span>PIN Admin (Kepala Maktabah)</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowAdminPin(!showAdminPin)}
+                  className="p-1 rounded-lg text-stone-500 hover:text-stone-800 hover:bg-purple-100 transition cursor-pointer"
+                  title={showAdminPin ? 'Sembunyikan PIN' : 'Tampilkan PIN'}
+                >
+                  {showAdminPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              <input
+                id="pin-admin-input"
+                type={showAdminPin ? 'text' : 'password'}
+                value={formData.pinAdmin || ''}
+                onChange={(e) => handleChange('pinAdmin', e.target.value.replace(/\D/g, '').slice(0, 12))}
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="Contoh: 123456"
+                className="w-full px-3.5 py-2 text-sm font-mono font-bold tracking-widest border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 bg-white text-stone-900"
+              />
+              <p className="text-[10px] text-stone-500 leading-snug">
+                Dipakai untuk login Admin dan beralih dari mode pantau ke Admin. Ganti PIN secara berkala agar tidak diketahui santri.
+              </p>
+            </div>
+
+            {/* PIN Pengurus */}
+            <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/50 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="pin-pengurus-input" className="text-xs font-bold text-stone-800 flex items-center gap-1.5">
+                  <UserCheck className="w-4 h-4 text-amber-700" />
+                  <span>PIN Pengurus (Mode Pantau)</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowPengurusPin(!showPengurusPin)}
+                  className="p-1 rounded-lg text-stone-500 hover:text-stone-800 hover:bg-amber-100 transition cursor-pointer"
+                  title={showPengurusPin ? 'Sembunyikan PIN' : 'Tampilkan PIN'}
+                >
+                  {showPengurusPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              <input
+                id="pin-pengurus-input"
+                type={showPengurusPin ? 'text' : 'password'}
+                value={formData.pinPengurus || ''}
+                onChange={(e) => handleChange('pinPengurus', e.target.value.replace(/\D/g, '').slice(0, 12))}
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder={`Bawaan: ${DEFAULT_PENGURUS_PIN}`}
+                className="w-full px-3.5 py-2 text-sm font-mono font-bold tracking-widest border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white text-stone-900"
+              />
+              <p className="text-[10px] text-stone-500 leading-snug">
+                Wajib diisi saat Pengurus / Asatidz masuk ke Mode Pantau di halaman login. Bagikan hanya kepada pengurus asrama yang berwenang.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Save Button Bar */}
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={userRole !== 'admin'}
+            className="px-8 py-3 bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 text-white font-extrabold text-sm rounded-xl shadow-lg transition active:scale-98 flex items-center gap-2 cursor-pointer"
+            title={userRole !== 'admin' ? 'Hanya Admin yang dapat menyimpan pengaturan' : 'Simpan semua perubahan'}
+          >
+            <Save className="w-4 h-4" />
+            <span>
+              {userRole !== 'admin' ? 'Hanya Admin yang Dapat Menyimpan' : 'Simpan Semua Pengaturan'}
+            </span>
+          </button>
+        </div>
+      </form>
+
+      {/* Section 7: Cadangan & Pemulihan Database */}
+      <div className="bg-white rounded-2xl p-6 shadow-xs border border-stone-200 space-y-4">
+        <div className="flex items-center gap-2 pb-3 border-b border-stone-100">
+          <Database className="w-5 h-5 text-emerald-800" />
+          <h3 className="text-sm font-bold text-stone-900">
+            7. Cadangan & Pemulihan Database Offline-First
+          </h3>
+        </div>
+
+        <p className="text-xs text-stone-600 leading-relaxed">
+          Semua data tersimpan aman secara <strong>offline-first</strong> di browser dan tersinkronisasi realtime antar tab/jendela. Anda dapat mengunduh salinan cadangan berkala agar data tidak hilang.
+        </p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+          {/* Backup */}
+          <button
+            onClick={backupFullDataAsJSON}
+            className="p-3.5 rounded-xl border border-blue-200 bg-blue-50/60 hover:bg-blue-100 text-blue-900 text-xs font-bold flex flex-col items-center justify-center gap-2 transition cursor-pointer text-center"
+          >
+            <Download className="w-5 h-5 text-blue-700" />
+            <span>Unduh Cadangan Database (.json)</span>
+          </button>
+
+          {/* Restore */}
+          <div
+            onClick={() => {
+              if (userRole !== 'admin') {
+                showAlert('Hanya Admin yang dapat memulihkan database dari file.', {
+                  title: 'Akses Ditolak',
+                  variant: 'warning',
+                });
+                return;
+              }
+              document.getElementById('restore-file-input')?.click();
+            }}
+            className={`p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/60 hover:bg-emerald-100 text-emerald-900 text-xs font-bold flex flex-col items-center justify-center gap-2 transition cursor-pointer text-center ${
+              userRole !== 'admin' ? 'opacity-50 cursor-not-allowed' : ''
+            }`}
+          >
+            <input
+              id="restore-file-input"
+              type="file"
+              accept=".json"
+              onChange={handleRestoreFile}
+              className="hidden"
+              disabled={userRole !== 'admin'}
+            />
+            <Upload className="w-5 h-5 text-emerald-700" />
+            <span>Pulihkan Data dari File (.json)</span>
+          </div>
+
+          {/* Reset */}
+          <button
+            onClick={() => {
+              if (userRole !== 'admin') {
+                showAlert('Hanya Admin yang dapat mereset database.', {
+                  title: 'Akses Ditolak',
+                  variant: 'warning',
+                });
+                return;
+              }
+              handleResetData();
+            }}
+            disabled={userRole !== 'admin'}
+            className="p-3.5 rounded-xl border border-red-200 bg-red-50/60 hover:bg-red-100 disabled:opacity-50 text-red-900 text-xs font-bold flex flex-col items-center justify-center gap-2 transition cursor-pointer text-center"
+          >
+            <RotateCcw className="w-5 h-5 text-red-700" />
+            <span>Reset ke Data Contoh Default</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

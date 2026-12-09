@@ -1,0 +1,56 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Default Deny for unspecified paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'syaherkhofsoh@gmail.com'
+      );
+    }
+
+    // Santri collection - accessible for Maktabah circulation operations
+    match /santri/{santriId} {
+      allow read, write: if isValidId(santriId);
+    }
+
+    // Kitab collection - catalog and stock sync
+    match /kitab/{kitabId} {
+      allow read, write: if isValidId(kitabId);
+    }
+
+    // Peminjaman collection - circulation transactions
+    match /peminjaman/{peminjamanId} {
+      allow read, write: if isValidId(peminjamanId);
+    }
+
+    // Pengaturan madrasah
+    match /pengaturan/{configId} {
+      allow read, write: if isValidId(configId);
+    }
+
+    // User profiles & roles
+    match /users/{userId} {
+      allow read: if true;
+      allow write: if isSignedIn() || isValidId(userId);
+    }
+
+    // Connection Test endpoint
+    match /test/{testId} {
+      allow read, write: if true;
+    }
+  }
+}

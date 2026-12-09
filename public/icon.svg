@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="128" fill="#064e3b"/>
+  <rect x="32" y="32" width="448" height="448" rx="100" fill="none" stroke="#34d399" stroke-width="12" stroke-dasharray="20 10"/>
+  <path d="M128 140c0-15 15-28 32-28h192c17 0 32 13 32 28v210c0 15-15 28-32 28H160c-17 0-32-13-32-28V140z" fill="#047857"/>
+  <path d="M256 160v190M160 350h192M160 160c30-10 60-10 96 0 36-10 66-10 96 0" stroke="#fef08a" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <circle cx="256" cy="200" r="16" fill="#fef08a"/>
+  <text x="256" y="440" font-family="sans-serif" font-size="34" font-weight="900" fill="#ffffff" text-anchor="middle" letter-spacing="4">MAKTABAH</text>
+</svg>

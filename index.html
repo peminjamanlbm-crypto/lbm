@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Maktabah Salafiyah - Peminjaman Kitab</title>
+    <meta name="description" content="Sistem peminjaman kitab madrasah pesantren salaf offline-first realtime, scan QR Code KK santri, cetak kasir thermal, notifikasi keterlambatan, dan ekspor impor Excel/PDF." />
+    <meta property="og:title" content="Maktabah Salafiyah - Peminjaman Kitab" />
+    <meta property="og:description" content="Sistem peminjaman kitab madrasah pesantren salaf offline-first realtime, scan QR Code KK santri, cetak kasir thermal, notifikasi keterlambatan, dan ekspor impor Excel/PDF." />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#064e3b" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Maktabah" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <script>
+      (function() {
+        try {
+          var originalFetch = window.fetch;
+          var activeFetch = originalFetch;
+
+          // Attempt to redefine fetch on window with both getter and setter
+          try {
+            Object.defineProperty(window, 'fetch', {
+              configurable: true,
+              enumerable: true,
+              get: function() {
+                return activeFetch;
+              },
+              set: function(newFetch) {
+                activeFetch = newFetch;
+              }
+            });
+          } catch (e1) {
+            if (typeof Window !== 'undefined' && Window.prototype) {
+              try {
+                Object.defineProperty(Window.prototype, 'fetch', {
+                  configurable: true,
+                  enumerable: true,
+                  get: function() {
+                    return activeFetch;
+                  },
+                  set: function(newFetch) {
+                    activeFetch = newFetch;
+                  }
+                });
+              } catch (e2) {}
+            }
+          }
+
+          if (typeof globalThis !== 'undefined' && globalThis !== window) {
+            try {
+              Object.defineProperty(globalThis, 'fetch', {
+                configurable: true,
+                enumerable: true,
+                get: function() {
+                  return activeFetch;
+                },
+                set: function(newFetch) {
+                  activeFetch = newFetch;
+                }
+              });
+            } catch (e3) {}
+          }
+        } catch (err) {}
+
+        // Global safeguard against "Cannot set property fetch of #<Window> which has only a getter"
+        window.addEventListener('error', function(event) {
+          if (event && event.message && event.message.indexOf('fetch') !== -1 && event.message.indexOf('getter') !== -1) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return true;
+          }
+        }, true);
+      })();
+    </script>
+  </head>
+  <body class="bg-stone-50 text-stone-900 antialiased selection:bg-emerald-600 selection:text-white">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

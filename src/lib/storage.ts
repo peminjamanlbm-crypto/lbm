@@ -1,0 +1,699 @@
+import { Santri, Kitab, Peminjaman, PengaturanMadrasah, SesiKasir, ShiftKasir, UserKasir, UserRole, ActiveSession } from '../types';
+import { INITIAL_SANTRI, INITIAL_KITAB, INITIAL_PEMINJAMAN, DEFAULT_PENGATURAN } from '../data/initialData';
+import * as XLSX from '@e965/xlsx';
+
+const STORAGE_KEYS = {
+  SANTRI: 'maktabah_salaf_santri_v1',
+  KITAB: 'maktabah_salaf_kitab_v1',
+  PEMINJAMAN: 'maktabah_salaf_peminjaman_v1',
+  PENGATURAN: 'maktabah_salaf_pengaturan_v1',
+  LAST_SYNC: 'maktabah_salaf_last_sync',
+  KASIR_SESSION: 'maktabah_salaf_kasir_session_v1',
+  USER_ROLE: 'maktabah_salaf_user_role_v1',
+  ACTIVE_SESSION: 'maktabah_salaf_active_session_v1',
+};
+
+// True only when localStorage already holds real user data (not the bundled samples).
+// Prevents a fresh device (phone) from seeding its sample data into an empty server.
+export const hasStoredLocalData = (): boolean => {
+  try {
+    const pairs: [string, unknown][] = [
+      [STORAGE_KEYS.SANTRI, INITIAL_SANTRI],
+      [STORAGE_KEYS.KITAB, INITIAL_KITAB],
+      [STORAGE_KEYS.PEMINJAMAN, INITIAL_PEMINJAMAN],
+    ];
+    return pairs.some(([key, initial]) => {
+      const raw = localStorage.getItem(key);
+      return raw !== null && raw !== JSON.stringify(initial);
+    });
+  } catch {
+    return false;
+  }
+};
+
+export type CloudSyncHook = (type: 'santri' | 'kitab' | 'peminjaman' | 'pengaturan', data: any) => void;
+const cloudSyncHooks: CloudSyncHook[] = [];
+
+export const registerCloudSyncHook = (hook: CloudSyncHook) => {
+  cloudSyncHooks.push(hook);
+  return () => {
+    const idx = cloudSyncHooks.indexOf(hook);
+    if (idx !== -1) cloudSyncHooks.splice(idx, 1);
+  };
+};
+
+const runCloudSyncHooks = (type: 'santri' | 'kitab' | 'peminjaman' | 'pengaturan', data: any) => {
+  cloudSyncHooks.forEach((hook) => {
+    try {
+      hook(type, data);
+    } catch (err) {
+      console.warn('Cloud sync hook error:', err);
+    }
+  });
+};
+
+// ----------------- ACTIVE SESSION (LOGIN / LOGOUT) -----------------
+export const getActiveSession = (): ActiveSession | null => {
+  try {
+    const data = localStorage.getItem(STORAGE_KEYS.ACTIVE_SESSION);
+    if (data) {
+      return JSON.parse(data);
+    }
+  } catch (e) {
+    console.error('Error reading active session:', e);
+  }
+  return null;
+};
+
+export const setActiveSession = (session: ActiveSession | null) => {
+  if (session) {
+    localStorage.setItem(STORAGE_KEYS.ACTIVE_SESSION, JSON.stringify(session));
+    setActiveUserRole(session.role);
+  } else {
+    localStorage.removeItem(STORAGE_KEYS.ACTIVE_SESSION);
+  }
+  notifySubscribers();
+};
+
+export const logoutSession = () => {
+  localStorage.removeItem(STORAGE_KEYS.ACTIVE_SESSION);
+  localStorage.removeItem(STORAGE_KEYS.KASIR_SESSION);
+  notifySubscribers();
+};
+
+// ----------------- USER ROLE -----------------
+export const getActiveUserRole = (): UserRole => {
+  try {
+    const role = localStorage.getItem(STORAGE_KEYS.USER_ROLE);
+    if (role === 'admin' || role === 'kasir' || role === 'pemantau') {
+      return role;
+    }
+  } catch (e) {
+    console.error('Error reading role:', e);
+  }
+  return 'admin'; // Default role
+};
+
+export const setActiveUserRole = (role: UserRole) => {
+  localStorage.setItem(STORAGE_KEYS.USER_ROLE, role);
+  notifySubscribers();
+};
+
+// Real-time broadcast channel across browser tabs / windows
+const broadcastChannel = typeof window !== 'undefined' && 'BroadcastChannel' in window 
+  ? new BroadcastChannel('maktabah_sync_channel') 
+  : null;
+
+type ListenerCallback = () => void;
+const listeners: Set<ListenerCallback> = new Set();
+
+export const subscribeToStorageChanges = (callback: ListenerCallback) => {
+  listeners.add(callback);
+  return () => {
+    listeners.delete(callback);
+  };
+};
+
+const notifySubscribers = () => {
+  listeners.forEach(cb => {
+    try {
+      cb();
+    } catch (err) {
+      console.error('Listener callback error:', err);
+    }
+  });
+
+  if (broadcastChannel) {
+    broadcastChannel.postMessage({ type: 'DATA_CHANGED', timestamp: Date.now() });
+  }
+};
+
+// Listen to broadcast channel messages from other tabs
+if (broadcastChannel) {
+  broadcastChannel.onmessage = (event) => {
+    if (event.data?.type === 'DATA_CHANGED') {
+      listeners.forEach(cb => {
+        try {
+          cb();
+        } catch (err) {
+          console.error('Remote listener callback error:', err);
+        }
+      });
+    }
+  };
+}
+
+// ----------------- PENGATURAN -----------------
+export const getPengaturan = (): PengaturanMadrasah => {
+  try {
+    const data = localStorage.getItem(STORAGE_KEYS.PENGATURAN);
+    if (data) {
+      const parsed = JSON.parse(data);
+      // Migrate the old default institution name that may still be saved on this device
+      if (parsed.namaMadrasah === 'MAKTABAH MADRASAH SALAFIYAH') {
+        parsed.namaMadrasah = DEFAULT_PENGATURAN.namaMadrasah;
+        localStorage.setItem(STORAGE_KEYS.PENGATURAN, JSON.stringify(parsed));
+      }
+      return {
+        ...DEFAULT_PENGATURAN,
+        ...parsed,
+        daftarShift: parsed.daftarShift && parsed.daftarShift.length > 0 ? parsed.daftarShift : DEFAULT_PENGATURAN.daftarShift,
+        daftarKasir: parsed.daftarKasir && parsed.daftarKasir.length > 0 ? parsed.daftarKasir : DEFAULT_PENGATURAN.daftarKasir,
+      };
+    }
+  } catch (e) {
+    console.error('Error reading pengaturan:', e);
+  }
+  return DEFAULT_PENGATURAN;
+};
+
+export const savePengaturan = (pengaturan: PengaturanMadrasah) => {
+  localStorage.setItem(STORAGE_KEYS.PENGATURAN, JSON.stringify(pengaturan));
+  notifySubscribers();
+  runCloudSyncHooks('pengaturan', pengaturan);
+};
+
+// ----------------- SESI KASIR -----------------
+export const getActiveSesiKasir = (): SesiKasir | null => {
+  try {
+    const data = localStorage.getItem(STORAGE_KEYS.KASIR_SESSION);
+    if (data) {
+      return JSON.parse(data);
+    }
+  } catch (e) {
+    console.error('Error reading active cashier session:', e);
+  }
+  return null;
+};
+
+export const setActiveSesiKasir = (sesi: SesiKasir | null) => {
+  if (sesi) {
+    localStorage.setItem(STORAGE_KEYS.KASIR_SESSION, JSON.stringify(sesi));
+  } else {
+    localStorage.removeItem(STORAGE_KEYS.KASIR_SESSION);
+  }
+  notifySubscribers();
+};
+
+// ----------------- SANTRI -----------------
+export const getSantriList = (): Santri[] => {
+  try {
+    const data = localStorage.getItem(STORAGE_KEYS.SANTRI);
+    if (data) {
+      return JSON.parse(data);
+    }
+  } catch (e) {
+    console.error('Error reading santri:', e);
+  }
+  // Initialize with default
+  localStorage.setItem(STORAGE_KEYS.SANTRI, JSON.stringify(INITIAL_SANTRI));
+  return INITIAL_SANTRI;
+};
+
+export const saveSantriList = (list: Santri[]) => {
+  localStorage.setItem(STORAGE_KEYS.SANTRI, JSON.stringify(list));
+  notifySubscribers();
+  runCloudSyncHooks('santri', list);
+};
+
+export const findSantriByKK = (kk: string): Santri | undefined => {
+  const list = getSantriList();
+  const cleanKK = kk.trim().toLowerCase();
+  return list.find(s => s.kk.toLowerCase() === cleanKK || s.id.toLowerCase() === cleanKK);
+};
+
+// ----------------- KITAB -----------------
+export const getKitabList = (): Kitab[] => {
+  try {
+    const data = localStorage.getItem(STORAGE_KEYS.KITAB);
+    if (data) {
+      return JSON.parse(data);
+    }
+  } catch (e) {
+    console.error('Error reading kitab:', e);
+  }
+  localStorage.setItem(STORAGE_KEYS.KITAB, JSON.stringify(INITIAL_KITAB));
+  return INITIAL_KITAB;
+};
+
+export const saveKitabList = (list: Kitab[]) => {
+  localStorage.setItem(STORAGE_KEYS.KITAB, JSON.stringify(list));
+  notifySubscribers();
+  runCloudSyncHooks('kitab', list);
+};
+
+export const findKitabByKode = (kode: string): Kitab | undefined => {
+  const list = getKitabList();
+  const cleanKode = kode.trim().toLowerCase();
+  return list.find(k => k.kode.toLowerCase() === cleanKode || k.id.toLowerCase() === cleanKode);
+};
+
+// ----------------- PEMINJAMAN -----------------
+export const getPeminjamanList = (): Peminjaman[] => {
+  try {
+    const data = localStorage.getItem(STORAGE_KEYS.PEMINJAMAN);
+    if (data) {
+      const list: Peminjaman[] = JSON.parse(data);
+      return recalculateOverdueStatus(list);
+    }
+  } catch (e) {
+    console.error('Error reading peminjaman:', e);
+  }
+  localStorage.setItem(STORAGE_KEYS.PEMINJAMAN, JSON.stringify(INITIAL_PEMINJAMAN));
+  return recalculateOverdueStatus(INITIAL_PEMINJAMAN);
+};
+
+export const savePeminjamanList = (list: Peminjaman[]) => {
+  localStorage.setItem(STORAGE_KEYS.PEMINJAMAN, JSON.stringify(list));
+  notifySubscribers();
+  runCloudSyncHooks('peminjaman', list);
+};
+
+// Recalculates overdue status and denda based on current date
+export const recalculateOverdueStatus = (list: Peminjaman[]): Peminjaman[] => {
+  const pengaturan = getPengaturan();
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  return list.map(item => {
+    if (item.status === 'kembali') return item;
+
+    const dueDate = new Date(item.tglJatuhTempo);
+    dueDate.setHours(0, 0, 0, 0);
+
+    const diffTime = today.getTime() - dueDate.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+    if (diffDays > 0) {
+      const denda = diffDays * pengaturan.dendaPerHari;
+      return {
+        ...item,
+        status: 'terlambat' as const,
+        dendaTazir: denda,
+        poinTazir: `Terlambat ${diffDays} hari. ${pengaturan.sanksiTazir}`,
+        statusDenda: item.statusDenda === 'lunas' ? 'lunas' : 'belum',
+      };
+    } else {
+      return {
+        ...item,
+        status: 'dipinjam' as const,
+        dendaTazir: 0,
+      };
+    }
+  });
+};
+
+// ----------------- TRANSAKSI ACTIONS -----------------
+
+const formatLocalDate = (date: Date): string => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const parseDateOnly = (value?: string): Date | null => {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const parsed = new Date(`${value}T00:00:00`);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
+
+// Create a new loan transaction
+export const processLoanTransaction = (
+  santri: Santri,
+  selectedKitabs: Kitab[],
+  catatan: string = '',
+  tanggalPinjam?: string
+): Peminjaman => {
+  const pengaturan = getPengaturan();
+  const now = new Date();
+
+  // Format Date string YYYY-MM-DD (tanggal pilihan kasir, default hari ini)
+  const loanDate = parseDateOnly(tanggalPinjam) ?? now;
+  const tglPinjam = formatLocalDate(loanDate);
+
+  const dueDate = new Date(loanDate);
+  dueDate.setDate(dueDate.getDate() + pengaturan.lamaPinjamHari);
+  const tglJatuhTempo = formatLocalDate(dueDate);
+
+  const transactionCode = `PJ-${tglPinjam.replace(/-/g, '')}-${String(Math.floor(100 + Math.random() * 900))}`;
+
+  const activeSesi = getActiveSesiKasir();
+  const activeSession = getActiveSession();
+  const petugasNama = activeSesi?.user?.nama || activeSession?.userName || pengaturan.namaPetugas;
+  const shiftNama = activeSesi?.shift?.namaShift || activeSession?.shiftName;
+
+  const newPeminjaman: Peminjaman = {
+    id: `pj-${Date.now()}`,
+    kodeTransaksi: transactionCode,
+    santriId: santri.id,
+    santriKk: santri.kk,
+    santriNama: santri.nama,
+    santriKelas: santri.kelas,
+    santriKamar: santri.kamar,
+    kitabList: selectedKitabs.map(k => ({
+      kitabId: k.id,
+      kode: k.kode,
+      nama: k.nama,
+      jilid: k.jilid,
+      cetakan: k.cetakan,
+    })),
+    tglPinjam,
+    tglJatuhTempo,
+    status: 'dipinjam',
+    catatan,
+    dendaTazir: 0,
+    statusDenda: 'bebas',
+    petugas: petugasNama,
+    shiftNama: shiftNama,
+  };
+
+  // 1. Save peminjaman
+  const loans = getPeminjamanList();
+  loans.unshift(newPeminjaman);
+  savePeminjamanList(loans);
+
+  // 2. Reduce book stock
+  const kitabs = getKitabList();
+  const updatedKitabs = kitabs.map(k => {
+    const isBorrowed = selectedKitabs.some(item => item.id === k.id);
+    if (isBorrowed) {
+      return {
+        ...k,
+        stokTersedia: Math.max(0, k.stokTersedia - 1),
+      };
+    }
+    return k;
+  });
+  saveKitabList(updatedKitabs);
+
+  return newPeminjaman;
+};
+
+// Process Return Transaction
+export const processReturnTransaction = (
+  peminjamanId: string,
+  dendaLunas: boolean = true,
+  tanggalKembali?: string
+): Peminjaman | null => {
+  const loans = getPeminjamanList();
+  const loanIdx = loans.findIndex(p => p.id === peminjamanId);
+  if (loanIdx === -1) return null;
+
+  const targetLoan = loans[loanIdx];
+  const pengaturan = getPengaturan();
+  const now = new Date();
+  const returnDate = parseDateOnly(tanggalKembali)
+    ?? new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const tglKembali = formatLocalDate(returnDate);
+
+  // Denda dihitung dari tanggal kembali yang dipilih, bukan dari jam sistem.
+  const dueDate = parseDateOnly(targetLoan.tglJatuhTempo);
+  const lateDays = dueDate
+    ? Math.max(0, Math.ceil((returnDate.getTime() - dueDate.getTime()) / 86400000))
+    : 0;
+  const dendaTazir = lateDays * pengaturan.dendaPerHari;
+
+  const updatedLoan: Peminjaman = {
+    ...targetLoan,
+    status: 'kembali',
+    tglKembali,
+    dendaTazir,
+    poinTazir: lateDays > 0 ? `Terlambat ${lateDays} hari. ${pengaturan.sanksiTazir}` : undefined,
+    statusDenda: dendaTazir > 0 ? (dendaLunas ? 'lunas' : 'belum') : 'bebas',
+  };
+
+  loans[loanIdx] = updatedLoan;
+  savePeminjamanList(loans);
+
+  // Restore book stock
+  const kitabs = getKitabList();
+  const updatedKitabs = kitabs.map(k => {
+    const matched = targetLoan.kitabList.some(item => item.kitabId === k.id);
+    if (matched) {
+      return {
+        ...k,
+        stokTersedia: Math.min(k.totalStok, k.stokTersedia + 1),
+      };
+    }
+    return k;
+  });
+  saveKitabList(updatedKitabs);
+
+  return updatedLoan;
+};
+
+// Delete a loan history entry; active loans return their copies to stock.
+export const deletePeminjamanTransaction = (peminjamanId: string): boolean => {
+  const loans = getPeminjamanList();
+  const targetLoan = loans.find((p) => p.id === peminjamanId);
+  if (!targetLoan) return false;
+
+  savePeminjamanList(loans.filter((p) => p.id !== peminjamanId));
+
+  if (targetLoan.status !== 'kembali') {
+    const kitabs = getKitabList();
+    const updatedKitabs = kitabs.map((k) => {
+      const matched = targetLoan.kitabList.some((item) => item.kitabId === k.id);
+      if (!matched) return k;
+      return {
+        ...k,
+        stokTersedia: Math.min(k.totalStok, k.stokTersedia + 1),
+      };
+    });
+    saveKitabList(updatedKitabs);
+  }
+
+  return true;
+};
+
+// Extend Loan (Perpanjang Peminjaman)
+export const extendLoanDays = (peminjamanId: string, additionalDays: number = 7): Peminjaman | null => {
+  const loans = getPeminjamanList();
+  const loanIdx = loans.findIndex(p => p.id === peminjamanId);
+  if (loanIdx === -1) return null;
+
+  const target = loans[loanIdx];
+  const currentDue = new Date(target.tglJatuhTempo);
+  currentDue.setDate(currentDue.getDate() + additionalDays);
+
+  const updated: Peminjaman = {
+    ...target,
+    tglJatuhTempo: currentDue.toISOString().split('T')[0],
+    status: 'dipinjam',
+    catatan: (target.catatan ? target.catatan + ' | ' : '') + `Diperpanjang +${additionalDays} hari`,
+  };
+
+  loans[loanIdx] = updated;
+  savePeminjamanList(loans);
+  return updated;
+};
+
+// ----------------- BACKUP & RESTORE -----------------
+
+export const exportDatabaseToJSON = (): string => {
+  const data = {
+    appName: 'LBM MHMTQ',
+    exportedAt: new Date().toISOString(),
+    version: '1.0',
+    pengaturan: getPengaturan(),
+    santri: getSantriList(),
+    kitab: getKitabList(),
+    peminjaman: getPeminjamanList(),
+  };
+  return JSON.stringify(data, null, 2);
+};
+
+export const importDatabaseFromJSON = (jsonString: string): boolean => {
+  try {
+    const data = JSON.parse(jsonString);
+    if (data.santri && Array.isArray(data.santri)) {
+      saveSantriList(data.santri);
+    }
+    if (data.kitab && Array.isArray(data.kitab)) {
+      saveKitabList(data.kitab);
+    }
+    if (data.peminjaman && Array.isArray(data.peminjaman)) {
+      savePeminjamanList(data.peminjaman);
+    }
+    if (data.pengaturan) {
+      savePengaturan(data.pengaturan);
+    }
+    return true;
+  } catch (e) {
+    console.error('Import error:', e);
+    return false;
+  }
+};
+
+// Reset to factory sample data
+export const resetToInitialData = () => {
+  localStorage.setItem(STORAGE_KEYS.SANTRI, JSON.stringify(INITIAL_SANTRI));
+  localStorage.setItem(STORAGE_KEYS.KITAB, JSON.stringify(INITIAL_KITAB));
+  localStorage.setItem(STORAGE_KEYS.PEMINJAMAN, JSON.stringify(INITIAL_PEMINJAMAN));
+  localStorage.setItem(STORAGE_KEYS.PENGATURAN, JSON.stringify(DEFAULT_PENGATURAN));
+  notifySubscribers();
+};
+
+// Aliases for component convenience
+export const loadSantriList = getSantriList;
+export const loadKitabList = getKitabList;
+export const loadPeminjamanList = getPeminjamanList;
+export const loadPengaturan = getPengaturan;
+export const subscribeRealtimeSync = subscribeToStorageChanges;
+export const backupFullDataAsJSON = () => {
+  const jsonStr = exportDatabaseToJSON();
+  const blob = new Blob([jsonStr], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Backup_LBM_MHMTQ_${new Date().toISOString().split('T')[0]}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+};
+export const restoreDataFromJSON = importDatabaseFromJSON;
+export const resetToDefaultData = resetToInitialData;
+
+// ----------------- EXCEL / CSV EXPORT & IMPORT -----------------
+
+export const exportSantriToExcel = () => {
+  const santriList = getSantriList();
+  const rows = santriList.map((s, idx) => ({
+    No: s.nomor || (idx + 1),
+    'Nomor KK / QR': s.kk,
+    'Nama Santri': s.nama,
+    Kelas: s.kelas,
+    Kamar: s.kamar,
+    Status: s.status,
+    'Tgl Terdaftar': s.tglDaftar,
+  }));
+
+  const worksheet = XLSX.utils.json_to_sheet(rows);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Data Santri');
+  XLSX.writeFile(workbook, `Data_Santri_Madrasah_${new Date().toISOString().split('T')[0]}.xlsx`);
+};
+
+export const exportKitabToExcel = () => {
+  const kitabList = getKitabList();
+  const rows = kitabList.map((k, idx) => ({
+    No: idx + 1,
+    'Kode Kitab': k.kode,
+    'Nama Kitab': k.nama,
+    'Nama Arab': k.namaArab || '-',
+    Jilid: k.jilid,
+    Cetakan: k.cetakan,
+    Kategori: k.kategori,
+    'Total Stok': k.totalStok,
+    'Tersedia': k.stokTersedia,
+    'Lokasi Rak': k.rak || '-',
+  }));
+
+  const worksheet = XLSX.utils.json_to_sheet(rows);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Data Kitab');
+  XLSX.writeFile(workbook, `Data_Kitab_Madrasah_${new Date().toISOString().split('T')[0]}.xlsx`);
+};
+
+export const exportPeminjamanToExcel = (filter: 'semua' | 'aktif' | 'terlambat' | 'selesai' = 'semua') => {
+  let list = getPeminjamanList();
+  if (filter === 'aktif') list = list.filter(p => p.status === 'dipinjam');
+  if (filter === 'terlambat') list = list.filter(p => p.status === 'terlambat');
+  if (filter === 'selesai') list = list.filter(p => p.status === 'kembali');
+
+  const rows = list.map((p, idx) => ({
+    No: idx + 1,
+    'No Transaksi': p.kodeTransaksi,
+    'Nama Santri': p.santriNama,
+    'Nomor KK': p.santriKk,
+    Kelas: p.santriKelas,
+    Kamar: p.santriKamar,
+    'Daftar Kitab': p.kitabList.map(k => `${k.nama} (${k.jilid})`).join('; '),
+    'Tgl Pinjam': p.tglPinjam,
+    'Jatuh Tempo': p.tglJatuhTempo,
+    'Tgl Kembali': p.tglKembali || '-',
+    Status: p.status.toUpperCase(),
+    'Denda (Rp)': p.dendaTazir,
+    'Catatan / Ta’zir': p.poinTazir || p.catatan || '-',
+    Petugas: p.petugas,
+  }));
+
+  const worksheet = XLSX.utils.json_to_sheet(rows);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Laporan Peminjaman');
+  XLSX.writeFile(workbook, `Laporan_Peminjaman_${filter}_${new Date().toISOString().split('T')[0]}.xlsx`);
+};
+
+// Parse file (Excel or CSV) into rows
+export const parseExcelOrCsvFile = async (file: File): Promise<Record<string, any>[]> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const data = new Uint8Array(e.target?.result as ArrayBuffer);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const firstSheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[firstSheetName];
+        const json = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
+        resolve(json as Record<string, any>[]);
+      } catch (err) {
+        reject(err);
+      }
+    };
+    reader.onerror = (err) => reject(err);
+    reader.readAsArrayBuffer(file);
+  });
+};
+
+// Generate Template Excel files
+export const downloadSantriTemplate = () => {
+  const template = [
+    {
+      Nomor: 1,
+      'Nomor KK': '1603022501020005',
+      'Nama Santri': 'BERLIAN GALIH ANGGARA',
+      Kelas: '3 Tsanawiyah',
+      Kamar: 'Darussalam D-07',
+    },
+    {
+      Nomor: 2,
+      'Nomor KK': '3506121405010002',
+      'Nama Santri': 'MUHAMMAD ILHAM FAHMI',
+      Kelas: '2 Aliyah',
+      Kamar: 'Al-Mahrusiyah B-12',
+    },
+  ];
+  const ws = XLSX.utils.json_to_sheet(template);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Template Santri');
+  XLSX.writeFile(wb, 'Template_Import_Santri.xlsx');
+};
+
+export const downloadKitabTemplate = () => {
+  const template = [
+    {
+      'Kode Kitab': 'FQ-01',
+      'Nama Kitab': 'Fathul Qorib Al-Mujib',
+      'Nama Arab': 'فتح القريب المجيب',
+      Jilid: 'Jilid 1',
+      Cetakan: 'Darul Kutub Ilmiyah',
+      Kategori: 'Fiqih',
+      'Total Stok': 10,
+      Rak: 'Rak A-01',
+    },
+    {
+      'Kode Kitab': 'FM-01',
+      'Nama Kitab': "Fathul Mu'in",
+      'Nama Arab': 'فتح المعين',
+      Jilid: 'Jilid 1',
+      Cetakan: 'Al-Hidayah',
+      Kategori: 'Fiqih',
+      'Total Stok': 8,
+      Rak: 'Rak A-02',
+    },
+  ];
+  const ws = XLSX.utils.json_to_sheet(template);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Template Kitab');
+  XLSX.writeFile(wb, 'Template_Import_Kitab.xlsx');
+};
