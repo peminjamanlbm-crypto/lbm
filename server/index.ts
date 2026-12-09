@@ -17,7 +17,7 @@ const PWA_ICON_DIR = path.join(DATA_DIR, 'pwa-icons');
 const PWA_ICON_FILES = ['icon-192.png', 'icon-512.png', 'maskable-512.png'] as const;
 const PWA_ICON_SOURCE_FILE = path.join(PWA_ICON_DIR, 'source.json');
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
-const PORT = Number(process.env.PORT) || 3002;
+const PORT = Number(process.env.PORT) || 3000;
 const DEV = process.argv.includes('--dev');
 
 type DataType = 'santri' | 'kitab' | 'peminjaman' | 'pengaturan';
@@ -467,7 +467,11 @@ async function setupFrontend(): Promise<void> {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       root: ROOT_DIR,
-      server: { middlewareMode: true, hmr: { server: httpServer } },
+      server: {
+        middlewareMode: true,
+        allowedHosts: true,
+        hmr: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
