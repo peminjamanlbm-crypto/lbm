@@ -52,38 +52,26 @@ export const SantriCardModal: React.FC<SantriCardModalProps> = ({
       }}
     >
       {/* Header: Logo, Madrasah Title */}
-      <div className="flex items-center justify-between gap-2 border-b-2 border-emerald-600/30 pb-2">
-        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-          {/* Logo Madrasah / Pesantren */}
-          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-white border border-emerald-200 p-1 flex items-center justify-center shrink-0 shadow-xs">
-            <img
-              src={pengaturan.logoUrl || '/logo.png'}
-              alt="Logo Madrasah"
-              className="max-w-full max-h-full object-contain"
-            />
-          </div>
-
-          <div className="min-w-0">
-            <div className="font-arabic text-emerald-900 text-[11px] sm:text-xs font-bold tracking-wide truncate">
-              مَعْهَدُ هِدَايَةِ الْمُبْتَدِئَاتِ فِي التَّحْفِيْظِ وَالْقِرَاءَاتِ
-            </div>
-            <h4 className="text-[11px] sm:text-sm font-black text-emerald-950 tracking-wider uppercase truncate">
-              {pengaturan.namaMadrasah}
-            </h4>
-            <p className="text-[8px] sm:text-[9px] text-emerald-800 font-medium leading-tight mt-0.5 line-clamp-1">
-              {pengaturan.pesantren} • Telp: {pengaturan.telepon}
-            </p>
-          </div>
+      <div className="flex items-center gap-2.5 sm:gap-3 border-b-2 border-emerald-600/30 pb-2">
+        {/* Logo Madrasah / Pesantren */}
+        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-white border border-emerald-200 p-1 flex items-center justify-center shrink-0 shadow-xs">
+          <img
+            src={pengaturan.logoUrl || '/logo.png'}
+            alt="Logo Madrasah"
+            className="max-w-full max-h-full object-contain"
+          />
         </div>
 
-        {/* Santri Number Badge */}
-        <div className="text-right shrink-0">
-          <span className="block text-[8px] uppercase tracking-wider text-stone-400 font-bold">
-            Nomor
-          </span>
-          <span className="text-[11px] sm:text-xs font-mono font-black text-emerald-900 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-            #{santri.nomor || 1}
-          </span>
+        <div className="min-w-0 flex-1">
+          <div className="font-arabic text-emerald-900 text-[11px] sm:text-xs font-bold tracking-wide truncate">
+            مَعْهَدُ هِدَايَةِ الْمُبْتَدِئَاتِ فِي التَّحْفِيْظِ وَالْقِرَاءَاتِ
+          </div>
+          <h4 className="text-[11px] sm:text-sm font-black text-emerald-950 tracking-wider uppercase truncate">
+            {pengaturan.namaMadrasah}
+          </h4>
+          <p className="text-[8px] sm:text-[9px] text-emerald-800 font-medium leading-tight mt-0.5 line-clamp-1">
+            {pengaturan.pesantren} • Telp: {pengaturan.telepon}
+          </p>
         </div>
       </div>
 
@@ -139,16 +127,15 @@ export const SantriCardModal: React.FC<SantriCardModalProps> = ({
           ) : (
             <div className="w-20 h-20 sm:w-28 sm:h-28 bg-stone-100 animate-pulse rounded-lg" />
           )}
-          <span className="text-[7px] sm:text-[8px] font-mono text-stone-400 mt-1 uppercase font-semibold">
-            SCAN DI MEJA KASIR
+          <span className="text-[7px] sm:text-[8px] font-mono text-stone-500 mt-1 font-semibold tracking-wide">
+            scan me
           </span>
         </div>
       </div>
 
-      {/* Footer: Security & Watermark */}
-      <div className="border-t border-dashed border-stone-300 pt-1.5 flex items-center justify-between gap-2 text-[8px] text-stone-400">
-        <span className="shrink-0">Kartu Sah Maktabah</span>
-        <span className="font-mono truncate">{pengaturan.pesantren}</span>
+      {/* Footer */}
+      <div className="border-t border-dashed border-stone-300 pt-1.5 flex items-center justify-center text-[8.5px] font-bold tracking-widest text-emerald-900/70">
+        <span>KARTU PERPUS LBM</span>
       </div>
     </div>
   );
