@@ -89,30 +89,30 @@ export const ShareRoleLinkModal: React.FC<ShareRoleLinkModalProps> = ({ isOpen, 
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 no-print animate-fade-in">
       <div className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl border border-stone-200 overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 bg-emerald-950 text-white">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-emerald-900 text-emerald-300">
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-4 bg-emerald-950 text-white">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="p-2.5 rounded-xl bg-emerald-900 text-emerald-300 shrink-0">
               <Share2 className="w-5 h-5" />
             </div>
-            <div>
-              <h3 className="text-base font-extrabold text-white">
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-base font-extrabold text-white leading-tight">
                 Bagi Link Akses: Kasir & Pemantau Pengurus
               </h3>
-              <p className="text-xs text-emerald-300">
+              <p className="text-xs text-emerald-300 mt-0.5">
                 Link Utama adalah Admin. Buat & bagikan tautan instan untuk Kasir PC & HP Pengurus
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-emerald-400 hover:text-white hover:bg-emerald-900 transition cursor-pointer"
+            className="p-1.5 rounded-lg text-emerald-400 hover:text-white hover:bg-emerald-900 transition cursor-pointer shrink-0"
           >
             ✕
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-6 space-y-5 overflow-y-auto bg-stone-50/60">
+        <div className="p-4 sm:p-6 space-y-5 overflow-y-auto bg-stone-50/60">
           {/* Explanation banner */}
           <div className="p-4 rounded-xl bg-purple-50 border border-purple-200 text-purple-900 text-xs leading-relaxed flex items-start gap-3">
             <Info className="w-5 h-5 text-purple-700 flex-shrink-0 mt-0.5" />
@@ -129,12 +129,12 @@ export const ShareRoleLinkModal: React.FC<ShareRoleLinkModalProps> = ({ isOpen, 
           {/* 1. KASIR LINK */}
           <div className="p-4 sm:p-5 rounded-2xl border-2 border-emerald-300 bg-white shadow-xs space-y-3.5">
             <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <span className="p-2 rounded-xl bg-emerald-100 text-emerald-800">
+              <div className="flex items-start gap-2.5">
+                <span className="p-2 rounded-xl bg-emerald-100 text-emerald-800 shrink-0">
                   <Monitor className="w-5 h-5" />
                 </span>
-                <div>
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h4 className="text-sm font-black text-stone-900">
                       1. Link Kasir (PC Meja Sirkulasi Madrasah)
                     </h4>
@@ -150,16 +150,16 @@ export const ShareRoleLinkModal: React.FC<ShareRoleLinkModalProps> = ({ isOpen, 
             </div>
 
             {/* URL bar */}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
               <input
                 type="text"
                 readOnly
                 value={kasirUrl}
-                className="flex-1 px-3.5 py-2 text-xs bg-stone-100 rounded-xl border border-stone-200 text-stone-700 font-mono select-all focus:outline-none"
+                className="flex-1 min-w-0 px-3.5 py-2 text-xs bg-stone-100 rounded-xl border border-stone-200 text-stone-700 font-mono select-all focus:outline-none"
               />
               <button
                 onClick={() => handleCopy(kasirUrl, 'kasir')}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs shrink-0 ${
                   copiedType === 'kasir'
                     ? 'bg-emerald-700 text-white'
                     : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-900'
@@ -193,7 +193,7 @@ export const ShareRoleLinkModal: React.FC<ShareRoleLinkModalProps> = ({ isOpen, 
                 href={kasirUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-3 py-1.5 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-100 text-xs font-medium transition flex items-center gap-1 ml-auto"
+                className="px-3 py-1.5 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-100 text-xs font-medium transition flex items-center gap-1 sm:ml-auto"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>Buka Preview Kasir</span>
@@ -230,12 +230,12 @@ export const ShareRoleLinkModal: React.FC<ShareRoleLinkModalProps> = ({ isOpen, 
           {/* 2. PEMANTAU PENGURUS LINK */}
           <div className="p-4 sm:p-5 rounded-2xl border-2 border-amber-300 bg-white shadow-xs space-y-3.5">
             <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <span className="p-2 rounded-xl bg-amber-100 text-amber-800">
+              <div className="flex items-start gap-2.5">
+                <span className="p-2 rounded-xl bg-amber-100 text-amber-800 shrink-0">
                   <Smartphone className="w-5 h-5" />
                 </span>
-                <div>
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h4 className="text-sm font-black text-stone-900">
                       2. Link Pemantau Pengurus (HP / Laporan & Santri Terlambat)
                     </h4>
@@ -251,16 +251,16 @@ export const ShareRoleLinkModal: React.FC<ShareRoleLinkModalProps> = ({ isOpen, 
             </div>
 
             {/* URL bar */}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
               <input
                 type="text"
                 readOnly
                 value={pemantauUrl}
-                className="flex-1 px-3.5 py-2 text-xs bg-stone-100 rounded-xl border border-stone-200 text-stone-700 font-mono select-all focus:outline-none"
+                className="flex-1 min-w-0 px-3.5 py-2 text-xs bg-stone-100 rounded-xl border border-stone-200 text-stone-700 font-mono select-all focus:outline-none"
               />
               <button
                 onClick={() => handleCopy(pemantauUrl, 'pemantau')}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs shrink-0 ${
                   copiedType === 'pemantau'
                     ? 'bg-amber-600 text-white'
                     : 'bg-amber-100 hover:bg-amber-200 text-amber-900'
@@ -294,7 +294,7 @@ export const ShareRoleLinkModal: React.FC<ShareRoleLinkModalProps> = ({ isOpen, 
                 href={pemantauUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-3 py-1.5 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-100 text-xs font-medium transition flex items-center gap-1 ml-auto"
+                className="px-3 py-1.5 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-100 text-xs font-medium transition flex items-center gap-1 sm:ml-auto"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>Buka Preview Pengurus</span>
@@ -331,12 +331,12 @@ export const ShareRoleLinkModal: React.FC<ShareRoleLinkModalProps> = ({ isOpen, 
           {/* 3. LINK ADMIN UTAMA */}
           <div className="p-4 sm:p-5 rounded-2xl border border-purple-200 bg-white shadow-xs space-y-3">
             <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <span className="p-2 rounded-xl bg-purple-100 text-purple-800">
+              <div className="flex items-start gap-2.5">
+                <span className="p-2 rounded-xl bg-purple-100 text-purple-800 shrink-0">
                   <Shield className="w-5 h-5" />
                 </span>
-                <div>
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h4 className="text-sm font-black text-stone-900">
                       3. Link Admin Utama (Kepala Maktabah / Pengurus Inti)
                     </h4>
@@ -351,16 +351,16 @@ export const ShareRoleLinkModal: React.FC<ShareRoleLinkModalProps> = ({ isOpen, 
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
               <input
                 type="text"
                 readOnly
                 value={adminUrl}
-                className="flex-1 px-3.5 py-2 text-xs bg-stone-100 rounded-xl border border-stone-200 text-stone-700 font-mono select-all focus:outline-none"
+                className="flex-1 min-w-0 px-3.5 py-2 text-xs bg-stone-100 rounded-xl border border-stone-200 text-stone-700 font-mono select-all focus:outline-none"
               />
               <button
                 onClick={() => handleCopy(adminUrl, 'admin')}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs shrink-0 ${
                   copiedType === 'admin'
                     ? 'bg-purple-700 text-white'
                     : 'bg-purple-100 hover:bg-purple-200 text-purple-900'
@@ -374,13 +374,13 @@ export const ShareRoleLinkModal: React.FC<ShareRoleLinkModalProps> = ({ isOpen, 
         </div>
 
         {/* Footer */}
-        <div className="p-4 bg-stone-100 border-t border-stone-200 flex items-center justify-between">
+        <div className="p-4 bg-stone-100 border-t border-stone-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <p className="text-[11px] text-stone-500">
             Tautan dapat dibagikan kapan saja tanpa batas waktu kedaluwarsa.
           </p>
           <button
             onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-emerald-950 hover:bg-emerald-900 text-white text-xs font-bold shadow-md transition cursor-pointer"
+            className="w-full sm:w-auto px-5 py-2 rounded-xl bg-emerald-950 hover:bg-emerald-900 text-white text-xs font-bold shadow-md transition cursor-pointer text-center shrink-0"
           >
             Selesai & Tutup
           </button>

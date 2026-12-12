@@ -47,6 +47,13 @@ import {
   subscribeWorkspaceChanges,
 } from './workspaces';
 import { Kitab, Peminjaman, PengaturanMadrasah, Santri, WorkspaceProfile } from '../types';
+import {
+  normalizeKitabSortField,
+  normalizeSantriSortField,
+  normalizeSortOrder,
+  sortKitabList,
+  sortSantriList,
+} from './sorting';
 
 interface ServerState {
   version: number;
@@ -209,7 +216,7 @@ function sanitizePengaturan(cfg: PengaturanMadrasah, ownerUid: string): Record<s
     lamaPinjamHari: Math.min(365, Math.max(1, Number(cfg.lamaPinjamHari) || 7)),
     maxPinjamBuku: Math.min(50, Math.max(1, Number(cfg.maxPinjamBuku) || 3)),
     dendaPerHari: Math.max(0, Number(cfg.dendaPerHari) || 0),
-    formatStruk: cfg.formatStruk === '80mm' ? '80mm' : '58mm',
+    formatStruk: cfg.formatStruk === '80mm' || cfg.formatStruk === 'a5' ? cfg.formatStruk : '58mm',
     ownerUid,
   };
   if (cfg.subJudul) out.subJudul = safeStr(cfg.subJudul, 200);
@@ -219,9 +226,23 @@ function sanitizePengaturan(cfg: PengaturanMadrasah, ownerUid: string): Record<s
   if (cfg.logoUrl && cfg.logoUrl.length <= 350000) out.logoUrl = cfg.logoUrl;
   if (cfg.namaPetugas) out.namaPetugas = safeStr(cfg.namaPetugas, 120);
   if (cfg.sanksiTazir) out.sanksiTazir = safeStr(cfg.sanksiTazir, 300);
-  if (cfg.receiptPaperSize === '58mm' || cfg.receiptPaperSize === '80mm') {
+  if (cfg.receiptPaperSize === '58mm' || cfg.receiptPaperSize === '80mm' || cfg.receiptPaperSize === 'a5') {
     out.receiptPaperSize = cfg.receiptPaperSize;
   }
+  if (
+    cfg.formatLabelKitab === 'a4-grid' ||
+    cfg.formatLabelKitab === 'tj-103' ||
+    cfg.formatLabelKitab === 'thermal-50x30' ||
+    cfg.formatLabelKitab === 'thermal-40x30' ||
+    cfg.formatLabelKitab === 'thermal-60x40' ||
+    cfg.formatLabelKitab === 'thermal-58mm'
+  ) {
+    out.formatLabelKitab = cfg.formatLabelKitab;
+  }
+  out.sortKitabField = normalizeKitabSortField(cfg.sortKitabField);
+  out.sortKitabOrder = normalizeSortOrder(cfg.sortKitabOrder);
+  out.sortSantriField = normalizeSantriSortField(cfg.sortSantriField);
+  out.sortSantriOrder = normalizeSortOrder(cfg.sortSantriOrder);
   if (typeof cfg.autoPrintReceipt === 'boolean') out.autoPrintReceipt = cfg.autoPrintReceipt;
   if (cfg.pesanKakiStruk) out.pesanKakiStruk = safeStr(cfg.pesanKakiStruk, 300);
   if (Array.isArray(cfg.daftarShift)) out.daftarShift = cfg.daftarShift.slice(0, 30);
@@ -582,8 +603,15 @@ async function attachFirestoreSync(workspaceId: string, user: User): Promise<voi
             try {
               const items: Santri[] = [];
               snapshot.forEach((d) => items.push(d.data() as Santri));
-              items.sort((a, b) => (a.nomor || 0) - (b.nomor || 0));
-              saveSantriList(items, true);
+              const cfg = getPengaturan();
+              saveSantriList(
+                sortSantriList(
+                  items,
+                  normalizeSantriSortField(cfg.sortSantriField),
+                  normalizeSortOrder(cfg.sortSantriOrder)
+                ),
+                true
+              );
             } finally {
               isApplyingRemote = false;
             }
@@ -612,8 +640,15 @@ async function attachFirestoreSync(workspaceId: string, user: User): Promise<voi
             try {
               const items: Kitab[] = [];
               snapshot.forEach((d) => items.push(d.data() as Kitab));
-              items.sort((a, b) => a.kode.localeCompare(b.kode));
-              saveKitabList(items, true);
+              const cfg = getPengaturan();
+              saveKitabList(
+                sortKitabList(
+                  items,
+                  normalizeKitabSortField(cfg.sortKitabField),
+                  normalizeSortOrder(cfg.sortKitabOrder)
+                ),
+                true
+              );
             } finally {
               isApplyingRemote = false;
             }

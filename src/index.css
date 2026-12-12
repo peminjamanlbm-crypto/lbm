@@ -1,10 +1,12 @@
 @import "tailwindcss";
 
 @layer base {
+  html,
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     background-color: #eef6f1;
     color: #0f291e;
+    overflow-x: clip;
   }
 }
 
@@ -47,7 +49,13 @@
   box-shadow:
     0 10px 30px -12px rgba(6, 78, 59, 0.09),
     0 1px 3px rgba(6, 78, 59, 0.04);
-  border-radius: 1.5rem;
+  border-radius: 1.25rem;
+}
+
+@media (min-width: 640px) {
+  .glass-card {
+    border-radius: 1.5rem;
+  }
 }
 
 .glass-subtle {
@@ -59,12 +67,18 @@
 }
 
 .glass-modal {
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(24px) saturate(170%);
   -webkit-backdrop-filter: blur(24px) saturate(170%);
   border: 1px solid rgba(255, 255, 255, 0.88);
   box-shadow: 0 24px 64px -16px rgba(2, 44, 34, 0.32);
-  border-radius: 1.75rem;
+  border-radius: 1.5rem;
+}
+
+@media (min-width: 640px) {
+  .glass-modal {
+    border-radius: 1.75rem;
+  }
 }
 
 .glass-input {
@@ -81,7 +95,43 @@
   outline: none;
 }
 
-/* Print Styles for POS Thermal Receipt (58mm / 80mm) and Documents */
+/* Named Print Page Presets for Indonesian Receipt & Label Printers */
+@page receipt-58 {
+  size: 58mm auto;
+  margin: 2mm 3mm;
+}
+
+@page receipt-80 {
+  size: 80mm auto;
+  margin: 3mm 4mm;
+}
+
+@page receipt-a5 {
+  size: A5 portrait;
+  margin: 8mm;
+}
+
+@page label-a4 {
+  size: A4 portrait;
+  margin: 8mm;
+}
+
+@page label-50x30 {
+  size: 50mm 30mm;
+  margin: 0mm;
+}
+
+@page label-40x30 {
+  size: 40mm 30mm;
+  margin: 0mm;
+}
+
+@page label-60x40 {
+  size: 60mm 40mm;
+  margin: 0mm;
+}
+
+/* Print Styles for POS Thermal Receipt (58mm / 80mm / Nota A5) and Documents */
 @media print {
   @page {
     size: auto;
@@ -109,7 +159,7 @@
     display: none !important;
   }
 
-  /* Thermal receipt printable section */
+  /* Thermal & Nota receipt printable section */
   .print-only {
     display: block !important;
   }
@@ -117,11 +167,28 @@
   #thermal-receipt-printable {
     display: block !important;
     width: 100% !important;
-    max-width: 80mm !important;
     margin: 0 auto !important;
     padding: 0 !important;
-    font-size: 11px !important;
-    color: #000 !important;
+    color: #000000 !important;
+    background: #ffffff !important;
+  }
+
+  #thermal-receipt-printable[data-receipt-format="58mm"] {
+    page: receipt-58;
+    max-width: 48mm !important;
+    width: 48mm !important;
+  }
+
+  #thermal-receipt-printable[data-receipt-format="80mm"] {
+    page: receipt-80;
+    max-width: 72mm !important;
+    width: 72mm !important;
+  }
+
+  #thermal-receipt-printable[data-receipt-format="a5"] {
+    page: receipt-a5;
+    max-width: 132mm !important;
+    width: 100% !important;
   }
 
   #report-printable {
@@ -168,24 +235,79 @@
     display: block !important;
     width: 100% !important;
     margin: 0 auto !important;
-    padding: 4mm !important;
+    padding: 0 !important;
     color: #000000 !important;
     background: #ffffff !important;
   }
 
-  #book-label-printable .book-label-grid {
+  #book-label-printable[data-label-format="a4-grid"],
+  #book-label-printable[data-label-format="tj-103"] {
+    page: label-a4;
+  }
+
+  #book-label-printable[data-label-format="a4-grid"] .book-label-grid,
+  #book-label-printable[data-label-format="tj-103"] .book-label-grid {
     display: flex !important;
     flex-wrap: wrap !important;
-    justify-content: center !important;
-    gap: 6mm !important;
+    justify-content: flex-start !important;
+    gap: 4mm !important;
+  }
+
+  #book-label-printable[data-label-format="thermal-50x30"] {
+    page: label-50x30;
+    width: 50mm !important;
+  }
+
+  #book-label-printable[data-label-format="thermal-40x30"] {
+    page: label-40x30;
+    width: 40mm !important;
+  }
+
+  #book-label-printable[data-label-format="thermal-60x40"] {
+    page: label-60x40;
+    width: 60mm !important;
+  }
+
+  #book-label-printable[data-label-format="thermal-50x30"] .book-label-grid,
+  #book-label-printable[data-label-format="thermal-40x30"] .book-label-grid,
+  #book-label-printable[data-label-format="thermal-60x40"] .book-label-grid {
+    display: block !important;
+  }
+
+  #book-label-printable[data-label-format="thermal-50x30"] .book-label-card,
+  #book-label-printable[data-label-format="thermal-40x30"] .book-label-card,
+  #book-label-printable[data-label-format="thermal-60x40"] .book-label-card {
+    margin: 0 !important;
+    border-style: solid !important;
+    border-color: transparent !important;
+    break-after: page !important;
+    page-break-after: always !important;
+  }
+
+  #book-label-printable[data-label-format="thermal-50x30"] .book-label-card:last-child,
+  #book-label-printable[data-label-format="thermal-40x30"] .book-label-card:last-child,
+  #book-label-printable[data-label-format="thermal-60x40"] .book-label-card:last-child {
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
+
+  #book-label-printable[data-label-format="thermal-58mm"] {
+    page: receipt-58;
+    width: 48mm !important;
+  }
+
+  #book-label-printable[data-label-format="thermal-58mm"] .book-label-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 2.5mm !important;
   }
 
   #book-label-printable .book-label-card {
-    width: 64mm !important;
     box-shadow: none !important;
     break-inside: avoid !important;
     page-break-inside: avoid !important;
-    border-color: #111827 !important;
+    box-sizing: border-box !important;
   }
 }
 

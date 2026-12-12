@@ -82,16 +82,16 @@ export const LoginKasirModal: React.FC<LoginKasirModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto no-print">
-      <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-stone-200 overflow-hidden flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto no-print">
+      <div className="w-full max-w-md max-h-[92vh] rounded-2xl bg-white shadow-2xl border border-stone-200 overflow-hidden flex flex-col">
         {/* Modal Top Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-stone-100 bg-stone-50">
-          <div className="flex items-center gap-2">
-            <div className="p-2 bg-emerald-100 text-emerald-800 rounded-lg">
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-4 border-b border-stone-100 bg-stone-50">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="p-2 bg-emerald-100 text-emerald-800 rounded-lg shrink-0">
               <UserCheck className="w-5 h-5" />
             </div>
-            <div>
-              <h3 className="text-base font-bold text-stone-900 leading-tight">
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-base font-bold text-stone-900 leading-tight truncate">
                 {activeSesi ? 'Status Sesi & Shift Kasir' : 'Buka Kasir / Login Petugas'}
               </h3>
               <p className="text-xs text-stone-500">Pencatatan shift & petugas sirkulasi maktabah</p>
@@ -99,14 +99,14 @@ export const LoginKasirModal: React.FC<LoginKasirModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-200 transition cursor-pointer"
+            className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-200 transition cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Modal Body */}
-        <div className="p-5 space-y-4">
+        <div className="p-4 sm:p-5 space-y-4 overflow-y-auto">
           {/* Active Session Card if logged in */}
           {activeSesi && (
             <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 space-y-2">

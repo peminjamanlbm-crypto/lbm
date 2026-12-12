@@ -132,13 +132,13 @@ export const ImportModal: React.FC<ImportModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto no-print">
       <div className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl border border-stone-200 overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-stone-50">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-emerald-100 text-emerald-800 rounded-lg">
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-4 border-b border-stone-100 bg-stone-50">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="p-2 bg-emerald-100 text-emerald-800 rounded-lg shrink-0">
               <FileSpreadsheet className="w-5 h-5" />
             </div>
-            <div>
-              <h3 className="text-base font-bold text-stone-900 leading-tight">
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-base font-bold text-stone-900 leading-tight">
                 Import Massal Data Excel / CSV
               </h3>
               <p className="text-xs text-stone-500">Migrasi awal database santri atau kitab dengan mudah</p>
@@ -146,7 +146,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-200 transition cursor-pointer"
+            className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-200 transition cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -190,15 +190,15 @@ export const ImportModal: React.FC<ImportModalProps> = ({
           {/* Download Template button */}
           <button
             onClick={importType === 'santri' ? downloadSantriTemplate : downloadKitabTemplate}
-            className="text-xs font-semibold text-emerald-800 hover:text-emerald-950 flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
+            className="w-full sm:w-auto text-xs font-semibold text-emerald-800 hover:text-emerald-950 flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5 text-emerald-700" />
+            <Download className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
             <span>Unduh Contoh Template {importType === 'santri' ? 'Santri' : 'Kitab'} (.xlsx)</span>
           </button>
         </div>
 
         {/* Upload Dropzone */}
-        <div className="p-6 flex-1 overflow-y-auto space-y-4">
+        <div className="p-4 sm:p-6 flex-1 overflow-y-auto space-y-4">
           <div
             onDragOver={(e) => {
               e.preventDefault();
@@ -206,7 +206,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
             }}
             onDragLeave={() => setIsDragging(false)}
             onDrop={handleDrop}
-            className={`border-2 border-dashed rounded-2xl p-8 text-center transition flex flex-col items-center justify-center cursor-pointer ${
+            className={`border-2 border-dashed rounded-2xl p-5 sm:p-8 text-center transition flex flex-col items-center justify-center cursor-pointer ${
               isDragging
                 ? 'border-emerald-500 bg-emerald-50/50 scale-[0.99]'
                 : 'border-stone-300 bg-stone-50/60 hover:bg-stone-100/50 hover:border-emerald-400'
@@ -292,17 +292,17 @@ export const ImportModal: React.FC<ImportModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="p-4 bg-stone-50 border-t border-stone-200 flex justify-between items-center gap-3">
+        <div className="p-4 bg-stone-50 border-t border-stone-200 flex justify-between items-center gap-2 sm:gap-3">
           <button
             onClick={onClose}
-            className="px-4 py-2.5 rounded-xl border border-stone-300 text-stone-700 font-semibold text-xs hover:bg-stone-100 transition cursor-pointer"
+            className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl border border-stone-300 text-stone-700 font-semibold text-xs hover:bg-stone-100 transition cursor-pointer text-center"
           >
             Batal
           </button>
           <button
             onClick={handleExecuteImport}
             disabled={parsedRows.length === 0 || isProcessing}
-            className="px-6 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 text-white font-bold text-xs shadow-md transition flex items-center gap-2 active:scale-95 cursor-pointer"
+            className="flex-1 sm:flex-initial px-6 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-2 active:scale-95 cursor-pointer whitespace-nowrap"
           >
             <Check className="w-4 h-4" />
             <span>Impor {parsedRows.length > 0 ? `${parsedRows.length} Data` : 'Sekarang'}</span>

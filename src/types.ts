@@ -72,6 +72,20 @@ export interface SesiKasir {
   waktuLogin: string;
 }
 
+export type FormatStruk = '58mm' | '80mm' | 'a5';
+
+export type FormatLabelKitab =
+  | 'a4-grid'
+  | 'tj-103'
+  | 'thermal-50x30'
+  | 'thermal-40x30'
+  | 'thermal-60x40'
+  | 'thermal-58mm';
+
+export type SortOrder = 'asc' | 'desc';
+export type KitabSortField = 'kode' | 'nama' | 'jilid' | 'cetakan' | 'kategori' | 'stokTersedia' | 'rak';
+export type SantriSortField = 'nama' | 'nomor' | 'kk' | 'kelas' | 'kamar';
+
 export interface PengaturanMadrasah {
   namaMadrasah: string;
   subJudul: string;
@@ -85,8 +99,13 @@ export interface PengaturanMadrasah {
   maxPinjamBuku: number;
   dendaPerHari: number;
   sanksiTazir: string;
-  formatStruk: '58mm' | '80mm';
-  receiptPaperSize?: '58mm' | '80mm';
+  formatStruk: FormatStruk;
+  receiptPaperSize?: FormatStruk;
+  formatLabelKitab?: FormatLabelKitab;
+  sortKitabField?: KitabSortField;
+  sortKitabOrder?: SortOrder;
+  sortSantriField?: SantriSortField;
+  sortSantriOrder?: SortOrder;
   autoPrintReceipt: boolean;
   pesanKakiStruk?: string;
   daftarShift?: ShiftKasir[];

@@ -1,9 +1,19 @@
 import React, { useState, useEffect, useRef, useDeferredValue } from 'react';
-import { Kitab, PengaturanMadrasah, UserRole } from '../types';
+import { FormatLabelKitab, Kitab, KitabSortField, PengaturanMadrasah, SortOrder, UserRole } from '../types';
 import { saveKitabList, exportKitabToExcel, downloadKitabTemplate } from '../lib/storage';
 import { askConfirm, showAlert } from '../lib/dialogs';
 import { Pagination } from '../components/Pagination';
 import { sound } from '../lib/audio';
+import {
+  getDefaultKitabSort,
+  KITAB_SORT_OPTIONS,
+  sortKitabList,
+} from '../lib/sorting';
+import {
+  getLabelKitabPreset,
+  LABEL_KITAB_PRESETS,
+  normalizeFormatLabelKitab,
+} from '../lib/printPresets';
 import QRCode from 'qrcode';
 import {
   BookOpen,
@@ -44,11 +54,23 @@ export const KitabView: React.FC<KitabViewProps> = ({
   const [selectedLabelKitab, setSelectedLabelKitab] = useState<Kitab | null>(null);
   const [labelQrUrl, setLabelQrUrl] = useState<string>('');
   const [labelQuantity, setLabelQuantity] = useState<number>(1);
+  const [selectedLabelFormat, setSelectedLabelFormat] = useState<FormatLabelKitab>(
+    normalizeFormatLabelKitab(pengaturan.formatLabelKitab)
+  );
 
-  // Sorting state
-  type KitabSortField = 'kode' | 'nama' | 'jilid' | 'cetakan' | 'kategori' | 'stokTersedia' | 'rak';
-  const [sortField, setSortField] = useState<KitabSortField>('nama');
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+  // Sorting state (defaults from Admin Pengaturan: Kode Kitab A->Z)
+  const [sortField, setSortField] = useState<KitabSortField>(
+    () => getDefaultKitabSort(pengaturan).field
+  );
+  const [sortOrder, setSortOrder] = useState<SortOrder>(
+    () => getDefaultKitabSort(pengaturan).order
+  );
+
+  useEffect(() => {
+    const nextDefault = getDefaultKitabSort(pengaturan);
+    setSortField(nextDefault.field);
+    setSortOrder(nextDefault.order);
+  }, [pengaturan.sortKitabField, pengaturan.sortKitabOrder]);
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -185,8 +207,13 @@ export const KitabView: React.FC<KitabViewProps> = ({
   const handleOpenPrintLabel = (kitab: Kitab) => {
     setLabelQrUrl('');
     setLabelQuantity(1);
+    setSelectedLabelFormat(normalizeFormatLabelKitab(pengaturan.formatLabelKitab));
     setSelectedLabelKitab(kitab);
   };
+
+  useEffect(() => {
+    setSelectedLabelFormat(normalizeFormatLabelKitab(pengaturan.formatLabelKitab));
+  }, [pengaturan.formatLabelKitab]);
 
   useEffect(() => {
     if (!selectedLabelKitab) {
@@ -213,7 +240,7 @@ export const KitabView: React.FC<KitabViewProps> = ({
   };
 
   const sortedKitab = React.useMemo(() => {
-    let list = kitabList.filter((k) => {
+    const filtered = kitabList.filter((k) => {
       if (!deferredSearchQuery.trim()) return true;
       const q = deferredSearchQuery.toLowerCase();
       return (
@@ -226,24 +253,7 @@ export const KitabView: React.FC<KitabViewProps> = ({
       );
     });
 
-    list.sort((a, b) => {
-      let valA: any = a[sortField];
-      let valB: any = b[sortField];
-
-      if (sortField === 'stokTersedia') {
-        valA = a.stokTersedia;
-        valB = b.stokTersedia;
-      } else {
-        valA = String(valA || '').toLowerCase();
-        valB = String(valB || '').toLowerCase();
-      }
-
-      if (valA < valB) return sortOrder === 'asc' ? -1 : 1;
-      if (valA > valB) return sortOrder === 'asc' ? 1 : -1;
-      return 0;
-    });
-
-    return list;
+    return sortKitabList(filtered, sortField, sortOrder);
   }, [kitabList, deferredSearchQuery, sortField, sortOrder]);
 
   const totalPages = Math.max(1, Math.ceil(sortedKitab.length / pageSize));
@@ -267,33 +277,193 @@ export const KitabView: React.FC<KitabViewProps> = ({
     tableTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const renderLabelCard = (kitab: Kitab, key?: number) => {
+  const activeLabelPreset = getLabelKitabPreset(selectedLabelFormat);
+
+  const renderLabelCard = (kitab: Kitab, key?: number, isForPrint: boolean = false) => {
     const metaText = [kitab.jilid, kitab.cetakan].filter(Boolean).join(' • ');
+    const preset = activeLabelPreset;
+    const isThermalSmall = preset.id === 'thermal-40x30';
+    const isThermal50 = preset.id === 'thermal-50x30';
+    const isThermal58Strip = preset.id === 'thermal-58mm';
+    const isTomJerry103 = preset.id === 'tj-103';
+    const isThermal60 = preset.id === 'thermal-60x40';
+
+    // Horizontal compact layout ideal for Tom & Jerry 103, thermal 40x30, 50x30, and 58mm strip
+    const useHorizontalLayout = isThermalSmall || isThermal50 || isTomJerry103 || isThermal58Strip;
+
+    // Physical millimeter sizing guarantees 1:1 WYSIWYG printout on Indonesian label sheets & rolls
+    const scaleFactor = isForPrint ? 1 : isThermalSmall ? 1.25 : 1.05;
+    const cardWidth = isForPrint ? `${preset.widthMm}mm` : `${Math.round(preset.widthMm * 3.78 * scaleFactor)}px`;
+    const cardHeight = isForPrint ? `${preset.heightMm}mm` : `${Math.round(preset.heightMm * 3.78 * scaleFactor)}px`;
+    const qrBoxSize = isForPrint ? `${preset.qrSizeMm}mm` : `${Math.round(preset.qrSizeMm * 3.78 * scaleFactor)}px`;
+
+    if (useHorizontalLayout) {
+      return (
+        <div
+          key={key}
+          className={`book-label-card bg-white text-stone-900 overflow-hidden flex items-center gap-2 ${
+            isForPrint
+              ? isThermal58Strip || preset.isSheetGrid
+                ? 'border border-dashed border-stone-500 rounded-sm'
+                : 'border border-transparent'
+              : 'rounded-lg border-2 border-dashed border-stone-400 shadow-md'
+          }`}
+          style={{
+            width: cardWidth,
+            height: cardHeight,
+            padding: isThermalSmall ? '1.8mm' : '2.2mm',
+            boxSizing: 'border-box',
+          }}
+        >
+          {/* QR Left */}
+          <div
+            className="shrink-0 flex items-center justify-center bg-white border border-stone-300"
+            style={{ width: qrBoxSize, height: qrBoxSize, padding: '0.6mm' }}
+          >
+            {labelQrUrl ? (
+              <img
+                src={labelQrUrl}
+                alt={`QR ${kitab.kode}`}
+                className="w-full h-full object-contain"
+              />
+            ) : (
+              <span className="text-[8px] text-stone-400">QR</span>
+            )}
+          </div>
+
+          {/* Info Right */}
+          <div className="flex-1 min-w-0 h-full flex flex-col justify-between text-left py-0.5">
+            <div>
+              <div
+                className="font-bold uppercase tracking-wide text-emerald-900 truncate"
+                style={{ fontSize: isThermalSmall ? '6.5px' : '7.5px', lineHeight: 1.15 }}
+              >
+                {pengaturan.namaMadrasah}
+              </div>
+              <h4
+                className="font-extrabold text-stone-950 line-clamp-2 mt-0.5"
+                style={{
+                  fontSize: isThermalSmall ? '8px' : isTomJerry103 ? '9.5px' : '8.5px',
+                  lineHeight: 1.15,
+                }}
+              >
+                {kitab.nama}
+              </h4>
+              {metaText && (
+                <p
+                  className="text-stone-600 truncate mt-0.5"
+                  style={{ fontSize: isThermalSmall ? '6.5px' : '7.5px', lineHeight: 1.15 }}
+                >
+                  {metaText}
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-1 border-t border-stone-300 pt-0.5">
+              <span
+                className="font-mono font-black text-emerald-900 tracking-tight truncate"
+                style={{ fontSize: isThermalSmall ? '8.5px' : '9.5px' }}
+              >
+                [{kitab.kode}]
+              </span>
+              {kitab.rak && (
+                <span
+                  className="text-stone-600 font-semibold truncate shrink-0"
+                  style={{ fontSize: isThermalSmall ? '6.5px' : '7.5px' }}
+                >
+                  {kitab.rak}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // Spacious balanced layout for A4 Grid (64x42 mm) & Thermal 60x40 mm
     return (
       <div
         key={key}
-        className="book-label-card w-64 bg-white p-4 rounded-xl border-2 border-dashed border-stone-400 text-center shadow-md text-stone-900"
+        className={`book-label-card bg-white text-stone-900 overflow-hidden flex flex-col justify-between ${
+          isForPrint
+            ? preset.isSheetGrid
+              ? 'border border-dashed border-stone-500 rounded-sm'
+              : 'border border-transparent'
+            : 'rounded-xl border-2 border-dashed border-stone-400 shadow-md'
+        }`}
+        style={{
+          width: cardWidth,
+          height: cardHeight,
+          padding: isThermal60 ? '2.5mm' : '2.8mm',
+          boxSizing: 'border-box',
+        }}
       >
-        <span className="text-[10px] font-bold tracking-wider text-emerald-900 uppercase block">
-          {pengaturan.namaMadrasah}
-        </span>
-        <h4 className="font-extrabold text-xs mt-1 leading-snug">{kitab.nama}</h4>
-        {metaText && <p className="text-[10px] text-stone-500 mt-0.5">{metaText}</p>}
-
-        {labelQrUrl ? (
-          <div className="my-2 flex justify-center">
-            <img src={labelQrUrl} alt={`QR ${kitab.kode}`} className="w-24 h-24 border border-stone-300 p-1 bg-white" />
-          </div>
-        ) : (
-          <div className="my-2 h-24 flex items-center justify-center text-[10px] text-stone-400">
-            Menyiapkan QR...
-          </div>
-        )}
-
-        <div className="font-mono text-sm font-black text-emerald-800 tracking-wider">
-          [{kitab.kode}]
+        {/* Top Header */}
+        <div className="border-b border-stone-300 pb-0.5 flex items-center justify-between gap-1">
+          <span
+            className="font-black tracking-wider text-emerald-900 uppercase truncate"
+            style={{ fontSize: isThermal60 ? '7.5px' : '8px' }}
+          >
+            {pengaturan.namaMadrasah}
+          </span>
+          {kitab.rak && (
+            <span
+              className="font-bold text-stone-600 shrink-0 truncate max-w-[40%]"
+              style={{ fontSize: '7.5px' }}
+            >
+              {kitab.rak}
+            </span>
+          )}
         </div>
-        {kitab.rak && <div className="text-[9px] text-stone-500 mt-1">{kitab.rak}</div>}
+
+        {/* Center Body: QR + Kitab Detail */}
+        <div className="flex items-center gap-2 my-auto py-0.5 min-h-0">
+          <div
+            className="shrink-0 flex items-center justify-center bg-white border border-stone-300"
+            style={{ width: qrBoxSize, height: qrBoxSize, padding: '0.8mm' }}
+          >
+            {labelQrUrl ? (
+              <img
+                src={labelQrUrl}
+                alt={`QR ${kitab.kode}`}
+                className="w-full h-full object-contain"
+              />
+            ) : (
+              <span className="text-[8px] text-stone-400">QR</span>
+            )}
+          </div>
+          <div className="flex-1 min-w-0 text-left">
+            <h4
+              className="font-extrabold text-stone-950 line-clamp-2"
+              style={{ fontSize: isThermal60 ? '9.5px' : '10px', lineHeight: 1.2 }}
+            >
+              {kitab.nama}
+            </h4>
+            {metaText && (
+              <p
+                className="text-stone-600 truncate mt-0.5"
+                style={{ fontSize: '8px', lineHeight: 1.2 }}
+              >
+                {metaText}
+              </p>
+            )}
+            {kitab.kategori && (
+              <p className="text-stone-500 truncate" style={{ fontSize: '7.5px' }}>
+                {kitab.kategori}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Bottom Code Strip */}
+        <div className="border-t border-dashed border-stone-400 pt-0.5 flex items-center justify-center">
+          <span
+            className="font-mono font-black text-emerald-900 tracking-wider"
+            style={{ fontSize: isThermal60 ? '10.5px' : '11px' }}
+          >
+            [{kitab.kode}]
+          </span>
+        </div>
       </div>
     );
   };
@@ -302,7 +472,7 @@ export const KitabView: React.FC<KitabViewProps> = ({
     <>
       <div className={selectedLabelKitab ? 'space-y-6 no-print' : 'space-y-6'}>
       {/* Top Banner */}
-      <div className="glass-card p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="glass-card p-4 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-base font-bold text-stone-900 tabular-nums">
             Database Kitab <span className="text-emerald-700 font-semibold">· {kitabList.length} Judul</span>
@@ -312,10 +482,10 @@ export const KitabView: React.FC<KitabViewProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
           <button
             onClick={downloadKitabTemplate}
-            className="px-3.5 py-2 rounded-xl border border-emerald-900/15 bg-white/75 hover:bg-white text-stone-700 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+            className="min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl border border-emerald-900/15 bg-white/75 hover:bg-white text-stone-700 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
             title="Unduh Contoh Format Template Excel Kitab"
           >
             <Download className="w-3.5 h-3.5 text-emerald-700" />
@@ -325,7 +495,7 @@ export const KitabView: React.FC<KitabViewProps> = ({
           {userRole !== 'pemantau' && (
             <button
               onClick={onOpenImport}
-              className="px-3.5 py-2 rounded-xl border border-emerald-900/15 bg-white/75 hover:bg-white text-stone-800 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+              className="min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl border border-emerald-900/15 bg-white/75 hover:bg-white text-stone-800 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
             >
               <Upload className="w-3.5 h-3.5 text-emerald-700" />
               <span>Impor</span>
@@ -334,7 +504,7 @@ export const KitabView: React.FC<KitabViewProps> = ({
 
           <button
             onClick={exportKitabToExcel}
-            className="px-3.5 py-2 rounded-xl border border-emerald-700/20 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-900 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+            className="min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl border border-emerald-700/20 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-900 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
             <span>Ekspor</span>
@@ -343,7 +513,7 @@ export const KitabView: React.FC<KitabViewProps> = ({
           {userRole !== 'pemantau' && (
             <button
               onClick={openAddModal}
-              className="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition active:scale-95 cursor-pointer whitespace-nowrap"
+              className="col-span-2 sm:col-span-1 min-h-[40px] px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95 cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
               <span>Tambah Kitab</span>
@@ -352,9 +522,9 @@ export const KitabView: React.FC<KitabViewProps> = ({
         </div>
       </div>
 
-      {/* Search Bar */}
-      <div className="flex justify-between items-center gap-3">
-        <div className="relative w-full max-w-md">
+      {/* Search & Sort Bar */}
+      <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
+        <div className="relative w-full sm:max-w-md">
           <Search className="w-4 h-4 absolute left-3.5 top-2.5 text-stone-400" />
           <input
             type="text"
@@ -364,17 +534,115 @@ export const KitabView: React.FC<KitabViewProps> = ({
             className="w-full pl-9 pr-3 py-2 text-xs glass-input"
           />
         </div>
-        <span className="text-xs text-stone-500 hidden sm:inline tabular-nums">
-          {sortedKitab.length} kitab ditemukan
-        </span>
+        <div className="flex items-center justify-between sm:justify-end gap-2">
+          <div className="flex items-center gap-1.5 flex-1 sm:flex-initial">
+            <select
+              value={sortField}
+              onChange={(e) => setSortField(e.target.value as KitabSortField)}
+              aria-label="Urutkan kitab berdasarkan"
+              className="flex-1 sm:flex-initial px-2.5 py-2 text-xs font-semibold glass-input cursor-pointer"
+            >
+              {KITAB_SORT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  Urut: {opt.label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))}
+              className="min-h-[34px] px-2.5 py-1.5 rounded-xl border border-emerald-900/15 bg-white/80 hover:bg-white text-stone-700 text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0"
+              title={sortOrder === 'asc' ? 'Urutan Naik (A-Z / Kecil-Besar)' : 'Urutan Turun (Z-A / Besar-Kecil)'}
+            >
+              {sortOrder === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-emerald-700" /> : <ArrowDown className="w-3.5 h-3.5 text-emerald-700" />}
+              <span>{sortOrder === 'asc' ? 'A-Z' : 'Z-A'}</span>
+            </button>
+          </div>
+          <span className="text-xs text-stone-500 hidden lg:inline tabular-nums whitespace-nowrap">
+            {sortedKitab.length} kitab
+          </span>
+        </div>
       </div>
 
-      {/* Kitab Table */}
+      {/* Kitab Table (Desktop/Tablet) & Card List (Mobile) */}
       <div
         ref={tableTopRef}
         className="glass-card overflow-hidden scroll-mt-20"
       >
-        <div className="overflow-x-auto">
+        {/* Mobile Cards */}
+        <div className="md:hidden divide-y divide-stone-100">
+          {sortedKitab.length === 0 ? (
+            <div className="py-12 px-4 text-center text-xs text-stone-400">
+              Tidak ditemukan kitab yang sesuai pencarian.
+            </div>
+          ) : (
+            pageItems.map((kitab) => {
+              const isAvailable = kitab.stokTersedia > 0;
+              const meta = [kitab.jilid, kitab.cetakan, kitab.kategori, kitab.rak].filter(Boolean).join(' · ');
+              return (
+                <div key={kitab.id} className="p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="font-mono text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 inline-block">
+                        {kitab.kode}
+                      </span>
+                      <h3 className="font-bold text-stone-900 text-sm mt-1 leading-snug">
+                        {kitab.nama}
+                      </h3>
+                      {kitab.namaArab && (
+                        <div className="font-arabic text-stone-500 text-sm mt-0.5">
+                          {kitab.namaArab}
+                        </div>
+                      )}
+                      {meta && <div className="text-xs text-stone-500 mt-1">{meta}</div>}
+                    </div>
+                    <span
+                      className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-bold tabular-nums ${
+                        isAvailable
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-red-100 text-red-800'
+                      }`}
+                    >
+                      Stok: {kitab.stokTersedia}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      onClick={() => handleOpenPrintLabel(kitab)}
+                      className="flex-1 min-h-[38px] px-3 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <QrCode className="w-3.5 h-3.5 text-stone-600" />
+                      <span>Label QR</span>
+                    </button>
+                    {userRole !== 'pemantau' && (
+                      <>
+                        <button
+                          onClick={() => openEditModal(kitab)}
+                          className="min-h-[38px] px-3 py-1.5 border border-stone-300 hover:bg-stone-100 rounded-xl text-stone-600 text-xs font-semibold transition flex items-center justify-center gap-1 cursor-pointer"
+                          title="Edit Kitab"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          onClick={() => handleDeleteKitab(kitab.id, kitab.nama)}
+                          className="min-h-[38px] min-w-[38px] p-2 border border-stone-300 hover:bg-red-50 hover:text-red-700 rounded-xl text-stone-500 transition flex items-center justify-center cursor-pointer"
+                          title="Hapus Kitab"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop & Tablet Table */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs tabular-nums">
             <thead className="bg-emerald-950/[0.03] border-b border-emerald-900/10 text-stone-600 font-semibold text-[11px] select-none">
               <tr>
@@ -556,7 +824,7 @@ export const KitabView: React.FC<KitabViewProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleSaveKitab} className="p-6 space-y-4">
+            <form onSubmit={handleSaveKitab} className="p-4 sm:p-6 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-stone-700 mb-1">Kode Kitab *</label>
@@ -689,50 +957,112 @@ export const KitabView: React.FC<KitabViewProps> = ({
 
       {/* Print Barcode / QR Label Modal (Screen Preview) */}
       {selectedLabelKitab && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto no-print">
-          <div className="w-full max-w-sm rounded-2xl bg-white shadow-2xl border border-stone-200 overflow-hidden flex flex-col">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-stone-100 bg-stone-50">
-              <h3 className="text-sm font-bold text-stone-900">Cetak Label QR Kitab</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto no-print">
+          <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-stone-200 overflow-hidden flex flex-col max-h-[92vh]">
+            <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-stone-100 bg-stone-50 shrink-0">
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold text-stone-900 truncate">Cetak Label QR Kitab</h3>
+                <p className="text-[11px] text-stone-500 truncate">{activeLabelPreset.dimensionsLabel}</p>
+              </div>
               <button
                 onClick={() => setSelectedLabelKitab(null)}
-                className="p-1 rounded-lg text-stone-400 hover:text-stone-700 cursor-pointer"
+                className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-200 cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-6 bg-stone-100 flex flex-col items-center justify-center">
-              {renderLabelCard(selectedLabelKitab)}
+            <div className="p-4 sm:p-5 bg-stone-100 flex flex-col items-center overflow-y-auto flex-1 space-y-4">
+              {/* Indonesian Label Paper Selector */}
+              <div className="w-full bg-white p-3 rounded-xl border border-stone-200 space-y-1.5">
+                <label className="block text-[11px] font-bold text-stone-700">
+                  Ukuran Kertas / Stiker Label Indonesia
+                </label>
+                <select
+                  value={selectedLabelFormat}
+                  onChange={(e) => {
+                    sound.playBeep();
+                    setSelectedLabelFormat(e.target.value as FormatLabelKitab);
+                  }}
+                  className="w-full px-3 py-2 text-xs font-semibold border border-stone-300 rounded-lg bg-stone-50 focus:outline-none focus:ring-2 focus:ring-emerald-600 text-stone-900"
+                >
+                  {LABEL_KITAB_PRESETS.map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {preset.label}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[10.5px] text-stone-500 leading-snug">
+                  {activeLabelPreset.printerTypes}
+                </p>
+              </div>
 
-              <div className="mt-4 w-full max-w-64 flex items-center justify-between gap-3 bg-white px-3.5 py-2 rounded-xl border border-stone-200">
-                <span className="text-xs font-semibold text-stone-700">Jumlah Cetak</span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setLabelQuantity((q) => Math.max(1, q - 1))}
-                    className="w-7 h-7 rounded-lg border border-stone-300 bg-stone-50 hover:bg-stone-100 font-bold text-sm text-stone-700 cursor-pointer"
-                  >
-                    -
-                  </button>
-                  <span className="w-7 text-center text-xs font-bold tabular-nums text-stone-900">
-                    {labelQuantity}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setLabelQuantity((q) => Math.min(30, q + 1))}
-                    className="w-7 h-7 rounded-lg border border-stone-300 bg-stone-50 hover:bg-stone-100 font-bold text-sm text-stone-700 cursor-pointer"
-                  >
-                    +
-                  </button>
+              {/* Proportional Preview */}
+              <div className="w-full flex flex-col items-center justify-center py-2">
+                {renderLabelCard(selectedLabelKitab, undefined, false)}
+                <span className="mt-2 text-[10px] font-mono text-stone-500">
+                  Ukuran asli cetak: {activeLabelPreset.widthMm} × {activeLabelPreset.heightMm} mm
+                </span>
+              </div>
+
+              {/* Quantity Stepper & Quick Presets */}
+              <div className="w-full bg-white px-3.5 py-2.5 rounded-xl border border-stone-200 space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-xs font-semibold text-stone-700">Jumlah Cetak Label</span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setLabelQuantity((q) => Math.max(1, q - 1))}
+                      className="w-7 h-7 rounded-lg border border-stone-300 bg-stone-50 hover:bg-stone-100 font-bold text-sm text-stone-700 cursor-pointer"
+                    >
+                      -
+                    </button>
+                    <input
+                      type="number"
+                      min={1}
+                      max={60}
+                      value={labelQuantity}
+                      onChange={(e) =>
+                        setLabelQuantity(Math.min(60, Math.max(1, Number(e.target.value) || 1)))
+                      }
+                      className="w-12 text-center text-xs font-bold tabular-nums text-stone-900 border border-stone-300 rounded-lg py-1"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setLabelQuantity((q) => Math.min(60, q + 1))}
+                      className="w-7 h-7 rounded-lg border border-stone-300 bg-stone-50 hover:bg-stone-100 font-bold text-sm text-stone-700 cursor-pointer"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-stone-100">
+                  <span className="text-[10px] text-stone-500">Cepat:</span>
+                  <div className="flex items-center gap-1.5">
+                    {[1, 6, 12, 18].map((qty) => (
+                      <button
+                        key={qty}
+                        type="button"
+                        onClick={() => setLabelQuantity(qty)}
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition cursor-pointer ${
+                          labelQuantity === qty
+                            ? 'bg-emerald-800 text-white'
+                            : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                        }`}
+                      >
+                        {qty}x
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
-              <p className="text-[11px] text-stone-500 mt-3 text-center">
-                Dapat dicetak pada stiker thermal atau kertas label untuk ditempelkan pada punggung kitab.
+              <p className="text-[11px] text-stone-500 text-center leading-snug">
+                {activeLabelPreset.description}
               </p>
             </div>
 
-            <div className="p-4 bg-stone-50 border-t border-stone-200 flex gap-2">
+            <div className="p-3.5 sm:p-4 bg-stone-50 border-t border-stone-200 flex gap-2 shrink-0">
               <button
                 onClick={() => setSelectedLabelKitab(null)}
                 className="flex-1 py-2 rounded-xl border border-stone-300 text-xs font-semibold text-stone-700 hover:bg-stone-100 cursor-pointer"
@@ -745,7 +1075,7 @@ export const KitabView: React.FC<KitabViewProps> = ({
                 className="flex-1 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 text-xs font-bold text-white shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" />
-                <span>Cetak Label</span>
+                <span>Cetak {labelQuantity} Label</span>
               </button>
             </div>
           </div>
@@ -754,9 +1084,15 @@ export const KitabView: React.FC<KitabViewProps> = ({
 
       {/* Dedicated Printable QR Label Output (outside .no-print modal overlay) */}
       {selectedLabelKitab && (
-        <div id="book-label-printable" className="print-only">
+        <div
+          id="book-label-printable"
+          data-label-format={selectedLabelFormat}
+          className="print-only"
+        >
           <div className="book-label-grid">
-            {Array.from({ length: labelQuantity }, (_, idx) => renderLabelCard(selectedLabelKitab, idx))}
+            {Array.from({ length: labelQuantity }, (_, idx) =>
+              renderLabelCard(selectedLabelKitab, idx, true)
+            )}
           </div>
         </div>
       )}

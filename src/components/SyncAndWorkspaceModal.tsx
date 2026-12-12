@@ -161,13 +161,13 @@ export const SyncAndWorkspaceModal: React.FC<SyncAndWorkspaceModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-emerald-950/55 backdrop-blur-sm p-4 no-print">
       <div className="w-full max-w-xl glass-modal overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 bg-emerald-950/95 text-white border-b border-emerald-400/15">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-white/10 text-emerald-300 flex items-center justify-center">
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-4 bg-emerald-950/95 text-white border-b border-emerald-400/15">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-white/10 text-emerald-300 flex items-center justify-center shrink-0">
               <Database className="w-4 h-4" />
             </div>
-            <div>
-              <h3 className="text-sm font-bold text-white">
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-white truncate">
                 Sinkronisasi & Database Aplikasi
               </h3>
               <p className="text-[11px] text-emerald-200/80">
@@ -178,14 +178,14 @@ export const SyncAndWorkspaceModal: React.FC<SyncAndWorkspaceModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-emerald-200 hover:text-white hover:bg-white/10 transition cursor-pointer"
+            className="p-1.5 rounded-xl text-emerald-200 hover:text-white hover:bg-white/10 transition cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-5 sm:p-6 space-y-5 overflow-y-auto text-stone-800">
+        <div className="p-4 sm:p-6 space-y-5 overflow-y-auto text-stone-800">
           {/* Connectivity & Outbox */}
           <div className="glass-subtle p-4 space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -274,13 +274,13 @@ export const SyncAndWorkspaceModal: React.FC<SyncAndWorkspaceModalProps> = ({
               <div className="pt-2.5 border-t border-emerald-900/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 {syncSnapshot.cloudUserEmail ? (
                   <>
-                    <div className="text-xs text-stone-700">
+                    <div className="text-xs text-stone-700 break-all">
                       Akun Cloud: <strong className="text-emerald-900">{syncSnapshot.cloudUserEmail}</strong>
                     </div>
                     <button
                       type="button"
                       onClick={handleDisconnectGoogle}
-                      className="px-3 py-1.5 rounded-xl border border-stone-300 hover:bg-white text-stone-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+                      className="px-3 py-1.5 rounded-xl border border-stone-300 hover:bg-white text-stone-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer self-start sm:self-auto shrink-0"
                     >
                       <LogOut className="w-3.5 h-3.5" />
                       <span>Putus Tautan</span>
@@ -295,7 +295,7 @@ export const SyncAndWorkspaceModal: React.FC<SyncAndWorkspaceModalProps> = ({
                       type="button"
                       onClick={handleConnectGoogle}
                       disabled={isConnecting || !isOnline}
-                      className="px-3.5 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 transition"
+                      className="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition"
                     >
                       <LogIn className="w-3.5 h-3.5" />
                       <span>{isConnecting ? 'Menghubungkan...' : 'Hubungkan Cloud Google'}</span>
@@ -315,8 +315,8 @@ export const SyncAndWorkspaceModal: React.FC<SyncAndWorkspaceModalProps> = ({
 
           {/* Workspaces */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
                 <h4 className="text-sm font-bold text-stone-900">
                   Aplikasi & Database Terpisah
                 </h4>
@@ -433,11 +433,11 @@ export const SyncAndWorkspaceModal: React.FC<SyncAndWorkspaceModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 bg-emerald-950/[0.03] border-t border-emerald-900/10 flex items-center justify-end">
+        <div className="px-4 sm:px-6 py-3.5 bg-emerald-950/[0.03] border-t border-emerald-900/10 flex items-center justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold cursor-pointer transition"
+            className="w-full sm:w-auto px-5 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold cursor-pointer transition text-center"
           >
             Tutup
           </button>

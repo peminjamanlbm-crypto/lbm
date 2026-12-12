@@ -1,9 +1,14 @@
 import React, { useState, useMemo, useEffect, useRef, useDeferredValue } from 'react';
-import { Santri, PengaturanMadrasah, UserRole } from '../types';
+import { PengaturanMadrasah, Santri, SantriSortField, SortOrder, UserRole } from '../types';
 import { saveSantriList, exportSantriToExcel, downloadSantriTemplate } from '../lib/storage';
 import { askConfirm, showAlert } from '../lib/dialogs';
 import { Pagination } from '../components/Pagination';
 import { sound } from '../lib/audio';
+import {
+  getDefaultSantriSort,
+  SANTRI_SORT_OPTIONS,
+  sortSantriList,
+} from '../lib/sorting';
 import {
   Users,
   Search,
@@ -28,8 +33,6 @@ interface SantriViewProps {
   onOpenImport: () => void;
 }
 
-type SortField = 'nomor' | 'nama' | 'kk' | 'kelas' | 'kamar';
-
 export const SantriView: React.FC<SantriViewProps> = ({
   santriList,
   pengaturan,
@@ -41,9 +44,19 @@ export const SantriView: React.FC<SantriViewProps> = ({
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingSantri, setEditingSantri] = useState<Santri | null>(null);
 
-  // Sorting State
-  const [sortField, setSortField] = useState<SortField>('nomor');
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+  // Sorting State (defaults from Admin Pengaturan: Nama Santri A->Z)
+  const [sortField, setSortField] = useState<SantriSortField>(
+    () => getDefaultSantriSort(pengaturan).field
+  );
+  const [sortOrder, setSortOrder] = useState<SortOrder>(
+    () => getDefaultSantriSort(pengaturan).order
+  );
+
+  useEffect(() => {
+    const nextDefault = getDefaultSantriSort(pengaturan);
+    setSortField(nextDefault.field);
+    setSortOrder(nextDefault.order);
+  }, [pengaturan.sortSantriField, pengaturan.sortSantriOrder]);
 
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
@@ -58,7 +71,7 @@ export const SantriView: React.FC<SantriViewProps> = ({
   const [formKelas, setFormKelas] = useState('1 Tsanawiyah (MHM)');
   const [formKamar, setFormKamar] = useState('Darussalam D-01');
 
-  const handleSort = (field: SortField) => {
+  const handleSort = (field: SantriSortField) => {
     if (sortField === field) {
       setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
     } else {
@@ -151,7 +164,7 @@ export const SantriView: React.FC<SantriViewProps> = ({
 
   // Filtered and Sorted Santri
   const processedSantri = useMemo(() => {
-    let list = santriList.filter((s) => {
+    const filtered = santriList.filter((s) => {
       if (!deferredSearchQuery.trim()) return true;
       const q = deferredSearchQuery.toLowerCase();
       return (
@@ -162,24 +175,7 @@ export const SantriView: React.FC<SantriViewProps> = ({
       );
     });
 
-    list.sort((a, b) => {
-      let valA: any = a[sortField];
-      let valB: any = b[sortField];
-
-      if (sortField === 'nomor') {
-        valA = a.nomor || 0;
-        valB = b.nomor || 0;
-      } else {
-        valA = String(valA || '').toLowerCase();
-        valB = String(valB || '').toLowerCase();
-      }
-
-      if (valA < valB) return sortOrder === 'asc' ? -1 : 1;
-      if (valA > valB) return sortOrder === 'asc' ? 1 : -1;
-      return 0;
-    });
-
-    return list;
+    return sortSantriList(filtered, sortField, sortOrder);
   }, [santriList, deferredSearchQuery, sortField, sortOrder]);
 
   const totalPages = Math.max(1, Math.ceil(processedSantri.length / pageSize));
@@ -203,7 +199,7 @@ export const SantriView: React.FC<SantriViewProps> = ({
     tableTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const renderSortIndicator = (field: SortField) => {
+  const renderSortIndicator = (field: SantriSortField) => {
     if (sortField !== field) {
       return <ArrowUpDown className="w-3 h-3 text-stone-400 opacity-60 group-hover:opacity-100 transition" />;
     }
@@ -217,7 +213,7 @@ export const SantriView: React.FC<SantriViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="glass-card p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="glass-card p-4 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-base font-bold text-stone-900 tabular-nums">
             Database Santri <span className="text-emerald-700 font-semibold">· {santriList.length} Santri</span>
@@ -227,10 +223,10 @@ export const SantriView: React.FC<SantriViewProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
           <button
             onClick={downloadSantriTemplate}
-            className="px-3.5 py-2 rounded-xl border border-emerald-900/15 bg-white/75 hover:bg-white text-stone-700 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+            className="min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl border border-emerald-900/15 bg-white/75 hover:bg-white text-stone-700 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
             title="Unduh Contoh Format Template Excel untuk diisi massal"
           >
             <Download className="w-3.5 h-3.5 text-emerald-700" />
@@ -240,7 +236,7 @@ export const SantriView: React.FC<SantriViewProps> = ({
           {userRole !== 'pemantau' && (
             <button
               onClick={onOpenImport}
-              className="px-3.5 py-2 rounded-xl border border-emerald-900/15 bg-white/75 hover:bg-white text-stone-800 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+              className="min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl border border-emerald-900/15 bg-white/75 hover:bg-white text-stone-800 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
             >
               <Upload className="w-3.5 h-3.5 text-emerald-700" />
               <span>Impor</span>
@@ -249,7 +245,7 @@ export const SantriView: React.FC<SantriViewProps> = ({
 
           <button
             onClick={exportSantriToExcel}
-            className="px-3.5 py-2 rounded-xl border border-emerald-700/20 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-900 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+            className="min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl border border-emerald-700/20 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-900 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
             <span>Ekspor</span>
@@ -258,7 +254,7 @@ export const SantriView: React.FC<SantriViewProps> = ({
           {userRole !== 'pemantau' && (
             <button
               onClick={openAddModal}
-              className="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition active:scale-95 cursor-pointer whitespace-nowrap"
+              className="col-span-2 sm:col-span-1 min-h-[40px] px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95 cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
               <span>Tambah Santri</span>
@@ -267,9 +263,9 @@ export const SantriView: React.FC<SantriViewProps> = ({
         </div>
       </div>
 
-      {/* Search Bar */}
-      <div className="flex justify-between items-center gap-3">
-        <div className="relative w-full max-w-md">
+      {/* Search & Sort Bar */}
+      <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
+        <div className="relative w-full sm:max-w-md">
           <Search className="w-4 h-4 absolute left-3.5 top-2.5 text-stone-400" />
           <input
             type="text"
@@ -279,17 +275,107 @@ export const SantriView: React.FC<SantriViewProps> = ({
             className="w-full pl-9 pr-3 py-2 text-xs glass-input"
           />
         </div>
-        <span className="text-xs text-stone-500 hidden sm:inline tabular-nums">
-          {processedSantri.length} santri ditemukan
-        </span>
+        <div className="flex items-center justify-between sm:justify-end gap-2">
+          <div className="flex items-center gap-1.5 flex-1 sm:flex-initial">
+            <select
+              value={sortField}
+              onChange={(e) => setSortField(e.target.value as SantriSortField)}
+              aria-label="Urutkan santri berdasarkan"
+              className="flex-1 sm:flex-initial px-2.5 py-2 text-xs font-semibold glass-input cursor-pointer"
+            >
+              {SANTRI_SORT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  Urut: {opt.label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))}
+              className="min-h-[34px] px-2.5 py-1.5 rounded-xl border border-emerald-900/15 bg-white/80 hover:bg-white text-stone-700 text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0"
+              title={sortOrder === 'asc' ? 'Urutan Naik (A-Z / Kecil-Besar)' : 'Urutan Turun (Z-A / Besar-Kecil)'}
+            >
+              {sortOrder === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-emerald-700" /> : <ArrowDown className="w-3.5 h-3.5 text-emerald-700" />}
+              <span>{sortOrder === 'asc' ? 'A-Z' : 'Z-A'}</span>
+            </button>
+          </div>
+          <span className="text-xs text-stone-500 hidden lg:inline tabular-nums whitespace-nowrap">
+            {processedSantri.length} santri
+          </span>
+        </div>
       </div>
 
-      {/* Santri Table */}
+      {/* Santri Table (Desktop/Tablet) & Card List (Mobile) */}
       <div
         ref={tableTopRef}
         className="glass-card overflow-hidden scroll-mt-20"
       >
-        <div className="overflow-x-auto">
+        {/* Mobile Cards */}
+        <div className="md:hidden divide-y divide-stone-100">
+          {processedSantri.length === 0 ? (
+            <div className="py-12 px-4 text-center text-xs text-stone-400">
+              Tidak ditemukan santri yang sesuai pencarian.
+            </div>
+          ) : (
+            pageItems.map((santri, idx) => {
+              const globalIndex = pageStartIndex + idx;
+              return (
+                <div key={santri.id} className="p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[11px] font-bold text-stone-500 tabular-nums">
+                          #{santri.nomor || globalIndex + 1}
+                        </span>
+                        <h3 className="font-extrabold text-stone-900 text-sm leading-snug truncate">
+                          {santri.nama}
+                        </h3>
+                      </div>
+                      <div className="text-xs text-stone-600 mt-0.5">
+                        {santri.kelas} · <span className="font-semibold text-emerald-900">{santri.kamar}</span>
+                      </div>
+                      <div className="font-mono text-[11px] font-bold text-emerald-800 mt-1">
+                        KK: {santri.kk}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      onClick={() => onShowSantriCard(santri)}
+                      className="flex-1 min-h-[38px] px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <CreditCard className="w-3.5 h-3.5" />
+                      <span>Kartu QR</span>
+                    </button>
+                    {userRole !== 'pemantau' && (
+                      <>
+                        <button
+                          onClick={() => openEditModal(santri, globalIndex)}
+                          className="min-h-[38px] min-w-[38px] px-3 py-1.5 border border-stone-300 hover:bg-stone-100 rounded-xl text-stone-600 text-xs font-semibold transition flex items-center justify-center gap-1 cursor-pointer"
+                          title="Edit Data Santri"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          onClick={() => handleDeleteSantri(santri.id, santri.nama)}
+                          className="min-h-[38px] min-w-[38px] p-2 border border-stone-300 hover:bg-red-50 hover:text-red-700 rounded-xl text-stone-500 transition flex items-center justify-center cursor-pointer"
+                          title="Hapus Santri"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop & Tablet Table */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs tabular-nums">
             <thead className="bg-emerald-950/[0.03] border-b border-emerald-900/10 text-stone-600 font-semibold text-[11px] select-none">
               <tr>
@@ -462,9 +548,9 @@ export const SantriView: React.FC<SantriViewProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleSaveSantri} className="p-6 space-y-4">
-              <div className="grid grid-cols-3 gap-3">
-                <div className="col-span-1">
+            <form onSubmit={handleSaveSantri} className="p-4 sm:p-6 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-1">
                   <label className="block text-xs font-bold text-stone-700 mb-1">Nomor Urut</label>
                   <input
                     type="number"
@@ -474,7 +560,7 @@ export const SantriView: React.FC<SantriViewProps> = ({
                     className="w-full px-3.5 py-2 text-xs font-mono font-bold border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-stone-50"
                   />
                 </div>
-                <div className="col-span-2">
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-bold text-stone-700 mb-1">
                     Nomor KK (Kode QR Anggota) *
                   </label>

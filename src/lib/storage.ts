@@ -6,6 +6,13 @@ import {
   sanitizeWorkspaceId,
   setActiveWorkspaceId,
 } from './workspaces';
+import {
+  normalizeKitabSortField,
+  normalizeSantriSortField,
+  normalizeSortOrder,
+  sortKitabList,
+  sortSantriList,
+} from './sorting';
 import * as XLSX from '@e965/xlsx';
 
 const BASE_KEYS = {
@@ -288,6 +295,13 @@ export const getPengaturan = (): PengaturanMadrasah => {
       return {
         ...DEFAULT_PENGATURAN,
         ...parsed,
+        formatStruk:
+          parsed.formatStruk === '80mm' || parsed.formatStruk === 'a5' ? parsed.formatStruk : '58mm',
+        formatLabelKitab: parsed.formatLabelKitab || DEFAULT_PENGATURAN.formatLabelKitab,
+        sortKitabField: normalizeKitabSortField(parsed.sortKitabField),
+        sortKitabOrder: normalizeSortOrder(parsed.sortKitabOrder),
+        sortSantriField: normalizeSantriSortField(parsed.sortSantriField),
+        sortSantriOrder: normalizeSortOrder(parsed.sortSantriOrder),
         logoUrl: parsed.logoUrl || DEFAULT_PENGATURAN.logoUrl,
         daftarShift: parsed.daftarShift && parsed.daftarShift.length > 0 ? parsed.daftarShift : DEFAULT_PENGATURAN.daftarShift,
         daftarKasir: parsed.daftarKasir && parsed.daftarKasir.length > 0 ? parsed.daftarKasir : DEFAULT_PENGATURAN.daftarKasir,
@@ -808,7 +822,12 @@ export const resetToDefaultData = resetToInitialData;
 // ----------------- EXCEL / CSV EXPORT & IMPORT -----------------
 
 export const exportSantriToExcel = () => {
-  const santriList = getSantriList();
+  const cfg = getPengaturan();
+  const santriList = sortSantriList(
+    getSantriList(),
+    normalizeSantriSortField(cfg.sortSantriField),
+    normalizeSortOrder(cfg.sortSantriOrder)
+  );
   const rows = santriList.map((s, idx) => ({
     No: s.nomor || (idx + 1),
     'Nomor KK / QR': s.kk,
@@ -826,7 +845,12 @@ export const exportSantriToExcel = () => {
 };
 
 export const exportKitabToExcel = () => {
-  const kitabList = getKitabList();
+  const cfg = getPengaturan();
+  const kitabList = sortKitabList(
+    getKitabList(),
+    normalizeKitabSortField(cfg.sortKitabField),
+    normalizeSortOrder(cfg.sortKitabOrder)
+  );
   const rows = kitabList.map((k, idx) => ({
     No: idx + 1,
     'Kode Kitab': k.kode,

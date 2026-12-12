@@ -83,37 +83,37 @@ export const OverdueNotificationModal: React.FC<OverdueNotificationModalProps> =
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto no-print animate-fade-in">
         <div className="w-full max-w-5xl rounded-2xl bg-white shadow-2xl border border-stone-200 overflow-hidden flex flex-col max-h-[92vh]">
           {/* Header */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-red-200 bg-gradient-to-r from-red-50 to-amber-50">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 bg-red-100 text-red-800 rounded-xl shadow-xs">
-                <Megaphone className="w-6 h-6 animate-bounce" />
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-red-200 bg-gradient-to-r from-red-50 to-amber-50">
+            <div className="flex items-start sm:items-center gap-3 min-w-0">
+              <div className="p-2.5 bg-red-100 text-red-800 rounded-xl shadow-xs shrink-0">
+                <Megaphone className="w-5 h-5 sm:w-6 sm:h-6 animate-bounce" />
               </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-base font-extrabold text-stone-900">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-sm sm:text-base font-extrabold text-stone-900 leading-tight">
                     Papan Pengumuman Tunggakan Santri (Mading Asrama & Madrasah)
                   </h3>
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-red-600 text-white tracking-wide">
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-red-600 text-white tracking-wide whitespace-nowrap">
                     {totalSantriMenunggak} Santri Menunggak
                   </span>
                 </div>
-                <p className="text-xs text-stone-600 mt-0.5">
+                <p className="text-xs text-stone-600 mt-1">
                   Cetak maklumat resmi tunggakan kitab untuk dipajang di papan pengumuman/mading asrama agar santri segera melunasi tanggungan.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
               <button
                 onClick={handlePrint}
-                className="px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold shadow-md hover:shadow-lg transition flex items-center gap-2 active:scale-95 cursor-pointer"
+                className="flex-1 sm:flex-initial px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 active:scale-95 cursor-pointer whitespace-nowrap"
               >
-                <Printer className="w-4 h-4" />
-                <span>Cetak Pengumuman Tunggakan (Print A4)</span>
+                <Printer className="w-4 h-4 shrink-0" />
+                <span>Cetak Pengumuman (Print A4)</span>
               </button>
               <button
                 onClick={onClose}
-                className="p-2 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-200 transition cursor-pointer"
+                className="p-2 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-200 transition cursor-pointer shrink-0"
                 title="Tutup"
               >
                 <X className="w-5 h-5" />
@@ -122,7 +122,7 @@ export const OverdueNotificationModal: React.FC<OverdueNotificationModalProps> =
           </div>
 
           {/* Body Content */}
-          <div className="p-6 overflow-y-auto flex-1 space-y-5 bg-stone-50/50">
+          <div className="p-3.5 sm:p-6 overflow-y-auto flex-1 space-y-5 bg-stone-50/50">
             {/* Context Note Box */}
             <div className="bg-amber-50 border border-amber-200/80 rounded-xl p-3.5 flex items-start gap-3 text-xs text-amber-950">
               <AlertCircle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
@@ -154,7 +154,7 @@ export const OverdueNotificationModal: React.FC<OverdueNotificationModalProps> =
               </div>
 
               {/* Stats badges */}
-              <div className="flex items-center gap-2 text-xs font-mono">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
                 <span className="px-2.5 py-1 rounded-lg bg-red-100 text-red-900 font-bold border border-red-200">
                   {totalSantriMenunggak} Santri Menunggak
                 </span>
@@ -168,7 +168,7 @@ export const OverdueNotificationModal: React.FC<OverdueNotificationModalProps> =
             </div>
 
             {/* Document Preview Box (Looks exactly like the physical paper) */}
-            <div className="bg-white rounded-xl border-2 border-stone-300 shadow-md p-6 sm:p-8 space-y-4 max-w-4xl mx-auto font-serif">
+            <div className="bg-white rounded-xl border-2 border-stone-300 shadow-md p-4 sm:p-8 space-y-4 max-w-4xl mx-auto font-serif">
               {/* Kop Surat Dokumen */}
               <div className="text-center pb-4 border-b-4 border-double border-stone-900">
                 <img
@@ -318,11 +318,11 @@ export const OverdueNotificationModal: React.FC<OverdueNotificationModalProps> =
               </div>
 
               {/* Signature section */}
-              <div className="pt-4 font-sans text-xs grid grid-cols-2 gap-8 text-center">
+              <div className="pt-4 font-sans text-xs grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-8 text-center">
                 <div>
                   <div className="text-stone-500 text-[11px]">Mengetahui,</div>
                   <div className="font-bold text-stone-800 mt-0.5">Pengurus Bagian Keamanan Pondok</div>
-                  <div className="h-16"></div>
+                  <div className="h-14 sm:h-16"></div>
                   <div className="font-bold text-stone-900 border-t border-stone-400 inline-block px-8 pt-1">
                     ( ............................................ )
                   </div>
@@ -331,7 +331,7 @@ export const OverdueNotificationModal: React.FC<OverdueNotificationModalProps> =
                 <div>
                   <div className="text-stone-500 text-[11px]">Kediri, {todayFormatted}</div>
                   <div className="font-bold text-stone-800 mt-0.5">Kepala Maktabah / Perpustakaan</div>
-                  <div className="h-16"></div>
+                  <div className="h-14 sm:h-16"></div>
                   <div className="font-bold text-stone-900 border-t border-stone-400 inline-block px-8 pt-1">
                     {pengaturan.namaPetugas || '( Kepala Maktabah )'}
                   </div>
@@ -341,23 +341,23 @@ export const OverdueNotificationModal: React.FC<OverdueNotificationModalProps> =
           </div>
 
           {/* Footer Action Bar */}
-          <div className="p-4 bg-stone-100 border-t border-stone-200 flex flex-wrap justify-between items-center gap-3">
+          <div className="p-4 bg-stone-100 border-t border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="text-xs text-stone-600">
-              *Klik tombol <strong>Cetak Pengumuman Tunggakan</strong> untuk mencetak dokumen kertas A4 siap tempel di mading.
+              *Klik tombol <strong>Cetak Pengumuman</strong> untuk mencetak dokumen kertas A4 siap tempel di mading.
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
               <button
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl bg-stone-200 hover:bg-stone-300 text-stone-800 font-semibold text-xs transition cursor-pointer"
+                className="flex-1 sm:flex-initial px-4 py-2 rounded-xl bg-stone-200 hover:bg-stone-300 text-stone-800 font-semibold text-xs transition cursor-pointer text-center"
               >
                 Tutup
               </button>
               <button
                 onClick={handlePrint}
-                className="px-5 py-2.5 rounded-xl bg-red-800 hover:bg-red-900 text-white font-bold text-xs shadow-md transition flex items-center gap-2 active:scale-95 cursor-pointer"
+                className="flex-1 sm:flex-initial px-5 py-2.5 rounded-xl bg-red-800 hover:bg-red-900 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-2 active:scale-95 cursor-pointer whitespace-nowrap"
               >
-                <Printer className="w-4 h-4" />
-                <span>Cetak Pengumuman Tunggakan (Print A4)</span>
+                <Printer className="w-4 h-4 shrink-0" />
+                <span>Cetak Pengumuman (Print A4)</span>
               </button>
             </div>
           </div>

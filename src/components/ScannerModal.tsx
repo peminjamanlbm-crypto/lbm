@@ -302,15 +302,15 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto no-print animate-fade-in">
-      <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-stone-200 overflow-hidden flex flex-col">
+      <div className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl bg-white shadow-2xl border border-stone-200 flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-stone-100 bg-stone-50">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-emerald-100 text-emerald-800 rounded-xl shadow-xs">
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-4 border-b border-stone-100 bg-stone-50 sticky top-0 z-20">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="p-2 bg-emerald-100 text-emerald-800 rounded-xl shadow-xs shrink-0">
               <QrCode className="w-5 h-5" />
             </div>
-            <div>
-              <h3 className="text-base font-bold text-stone-900 leading-tight">
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-base font-bold text-stone-900 leading-tight truncate">
                 {title || (scanMode === 'santri' ? 'Scan QR / Kartu Santri' : 'Scan Barcode Kitab')}
               </h3>
               <p className="text-xs text-stone-500">Kamera HP, Scanner USB, atau Foto</p>
@@ -364,7 +364,7 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
             which was previously causing the mobile screen to crash and turn completely blank white.
           */}
           <div
-            className={`relative w-full max-w-[280px] h-[280px] rounded-2xl overflow-hidden bg-stone-950 flex items-center justify-center border-2 shadow-inner transition ${
+            className={`relative w-full max-w-[260px] sm:max-w-[280px] aspect-square rounded-2xl overflow-hidden bg-stone-950 flex items-center justify-center border-2 shadow-inner transition ${
               cameraActive ? 'border-emerald-500' : 'border-stone-300'
             }`}
           >
@@ -451,9 +451,9 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
           {/* Quick Scanner & Manual Input Form */}
           <div className="w-full mt-4 pt-4 border-t border-stone-200 space-y-3">
             <form onSubmit={handleManualSubmit} className="flex flex-col gap-2">
-              <label className="text-xs font-semibold text-stone-700 flex items-center justify-between">
+              <label className="text-xs font-semibold text-stone-700 flex flex-wrap items-center justify-between gap-1">
                 <span className="flex items-center gap-1">
-                  <Keyboard className="w-3.5 h-3.5 text-emerald-700" />
+                  <Keyboard className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
                   <span>
                     {scanMode === 'santri' ? 'Ketik / Scan Nomor KK Santri:' : 'Ketik / Scan Kode Kitab:'}
                   </span>
@@ -461,7 +461,7 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
                 <span className="text-[10px] text-stone-400">Scanner USB otomatis terisi</span>
               </label>
 
-              <div className="flex gap-2">
+              <div className="flex flex-col sm:flex-row gap-2">
                 <input
                   ref={manualInputRef}
                   type="text"
@@ -472,13 +472,13 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
                       ? 'Contoh: 1603022501020005...'
                       : 'Contoh: FQ-01, FM-01...'
                   }
-                  className="flex-1 px-3.5 py-2 text-sm font-mono border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-transparent bg-stone-50"
+                  className="flex-1 min-w-0 px-3.5 py-2.5 sm:py-2 text-sm font-mono border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-transparent bg-stone-50"
                   autoFocus
                 />
                 <button
                   type="submit"
                   disabled={!manualCode.trim()}
-                  className="px-4 py-2 bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 text-white rounded-xl text-sm font-semibold transition active:scale-95 cursor-pointer shadow-xs"
+                  className="px-4 py-2.5 sm:py-2 bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 text-white rounded-xl text-sm font-semibold transition active:scale-95 cursor-pointer shadow-xs whitespace-nowrap"
                 >
                   Proses
                 </button>

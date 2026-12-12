@@ -200,10 +200,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       </div>
 
       {/* Center Content */}
-      <div className="relative z-10 max-w-lg w-full mx-auto my-auto py-4 space-y-6">
+      <div className="relative z-10 max-w-lg w-full mx-auto my-auto py-3 sm:py-4 space-y-5 sm:space-y-6">
         {/* Institution Header */}
-        <div className="flex flex-col items-center text-center gap-3">
-          <div className="w-20 h-20 rounded-2xl bg-white/95 p-1.5 shadow-xl border border-white/70 flex items-center justify-center backdrop-blur-md">
+        <div className="flex flex-col items-center text-center gap-2.5 sm:gap-3">
+          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/95 p-1.5 shadow-xl border border-white/70 flex items-center justify-center backdrop-blur-md">
             <img
               src={pengaturan.logoUrl || '/logo.png'}
               alt="Logo Madrasah"
@@ -218,20 +218,20 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             />
           </div>
 
-          <div>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight text-balance">
+          <div className="px-1">
+            <h1 className="text-lg sm:text-2xl font-extrabold text-white tracking-tight text-balance">
               {pengaturan.namaMadrasah}
             </h1>
-            <p className="text-xs sm:text-sm text-emerald-200/85 font-medium mt-0.5">
+            <p className="text-xs sm:text-sm text-emerald-200/85 font-medium mt-1 leading-relaxed text-balance max-w-md mx-auto">
               {pengaturan.pesantren}
             </p>
           </div>
         </div>
 
         {/* Minimalist Frosted Glass Login Card */}
-        <div className="bg-white/88 backdrop-blur-2xl text-stone-900 rounded-3xl shadow-[0_24px_64px_-12px_rgba(2,44,34,0.45)] border border-white/75 overflow-hidden">
+        <div className="bg-white/88 backdrop-blur-2xl text-stone-900 rounded-2xl sm:rounded-3xl shadow-[0_24px_64px_-12px_rgba(2,44,34,0.45)] border border-white/75 overflow-hidden">
           {/* Role Switcher */}
-          <div className="p-5 pb-4 border-b border-emerald-950/8 bg-emerald-50/40">
+          <div className="p-4 sm:p-5 sm:pb-4 border-b border-emerald-950/8 bg-emerald-50/40">
             <div className="grid grid-cols-3 gap-2 p-1 rounded-2xl bg-emerald-950/[0.06]">
               <button
                 type="button"
@@ -295,7 +295,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           )}
 
           {/* Form Body */}
-          <div className="p-6">
+          <div className="p-4 sm:p-6">
             {selectedRole === 'kasir' && (
               <form onSubmit={handleKasirSubmit} className="space-y-4">
                 <div className="space-y-1.5">
@@ -539,11 +539,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         </div>
 
         {/* Centered Workspace & Sync Button (below login card, not above logo) */}
-        <div className="flex justify-center">
+        <div className="flex justify-center px-2">
           <button
             type="button"
             onClick={onOpenSyncModal}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-2xl backdrop-blur-md border text-xs font-semibold transition cursor-pointer ${
+            className={`inline-flex max-w-full items-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-2xl backdrop-blur-md border text-xs font-semibold transition cursor-pointer ${
               !isOnline || syncSnapshot?.status === 'offline'
                 ? 'bg-amber-500/20 hover:bg-amber-500/28 border-amber-300/35 text-amber-50'
                 : 'bg-white/10 hover:bg-white/16 border-white/15 text-emerald-50'
@@ -568,9 +568,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 <Database className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
               </>
             )}
-            <span className="truncate max-w-[160px] sm:max-w-[220px]">{activeWorkspaceName}</span>
-            <span className="text-emerald-300/70">·</span>
-            <span className="text-[11px] font-bold whitespace-nowrap">
+            <span className="truncate max-w-[130px] sm:max-w-[220px]">{activeWorkspaceName}</span>
+            <span className="text-emerald-300/70 shrink-0">·</span>
+            <span className="text-[11px] font-bold whitespace-nowrap shrink-0">
               {!isOnline || syncSnapshot?.status === 'offline'
                 ? 'Offline'
                 : syncSnapshot?.status === 'syncing'
@@ -580,7 +580,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 : 'Online · Lokal'}
             </span>
             {syncSnapshot && syncSnapshot.pendingCount > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-emerald-950 text-[10px] font-bold tabular-nums">
+              <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-emerald-950 text-[10px] font-bold tabular-nums shrink-0">
                 {syncSnapshot.pendingCount}
               </span>
             )}
@@ -589,7 +589,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       </div>
 
       {/* Quiet Footer */}
-      <div className="relative z-10 text-center text-[11px] text-emerald-200/70">
+      <div className="relative z-10 text-center text-[11px] text-emerald-200/75 px-3 leading-relaxed text-balance">
         {pengaturan.namaMadrasah} · {pengaturan.pesantren}
       </div>
     </div>

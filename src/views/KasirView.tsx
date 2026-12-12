@@ -3,6 +3,12 @@ import { Santri, Kitab, Peminjaman, PengaturanMadrasah, UserRole } from '../type
 import { processLoanTransaction, processReturnTransaction, findSantriByKK, findKitabByKode, getActiveSession } from '../lib/storage';
 import { showAlert } from '../lib/dialogs';
 import { sound } from '../lib/audio';
+import {
+  getDefaultKitabSort,
+  getDefaultSantriSort,
+  sortKitabList,
+  sortSantriList,
+} from '../lib/sorting';
 import confetti from 'canvas-confetti';
 import {
   QrCode,
@@ -203,23 +209,34 @@ export const KasirView: React.FC<KasirViewProps> = ({
     }
   };
 
+  const santriDefaultSort = getDefaultSantriSort(pengaturan);
+  const kitabDefaultSort = getDefaultKitabSort(pengaturan);
+
   // Filter santri search results
   const filteredSantri = santriSearchQuery.trim()
-    ? santriList.filter(
-        (s) =>
-          s.nama.toLowerCase().includes(santriSearchQuery.toLowerCase()) ||
-          s.kk.includes(santriSearchQuery) ||
-          s.kamar.toLowerCase().includes(santriSearchQuery.toLowerCase())
+    ? sortSantriList(
+        santriList.filter(
+          (s) =>
+            s.nama.toLowerCase().includes(santriSearchQuery.toLowerCase()) ||
+            s.kk.includes(santriSearchQuery) ||
+            s.kamar.toLowerCase().includes(santriSearchQuery.toLowerCase())
+        ),
+        santriDefaultSort.field,
+        santriDefaultSort.order
       )
     : [];
 
   // Filter kitab search results
   const filteredKitab = kitabSearchQuery.trim()
-    ? kitabList.filter(
-        (k) =>
-          k.nama.toLowerCase().includes(kitabSearchQuery.toLowerCase()) ||
-          k.kode.toLowerCase().includes(kitabSearchQuery.toLowerCase()) ||
-          k.cetakan.toLowerCase().includes(kitabSearchQuery.toLowerCase())
+    ? sortKitabList(
+        kitabList.filter(
+          (k) =>
+            k.nama.toLowerCase().includes(kitabSearchQuery.toLowerCase()) ||
+            k.kode.toLowerCase().includes(kitabSearchQuery.toLowerCase()) ||
+            k.cetakan.toLowerCase().includes(kitabSearchQuery.toLowerCase())
+        ),
+        kitabDefaultSort.field,
+        kitabDefaultSort.order
       )
     : [];
 
@@ -332,17 +349,17 @@ export const KasirView: React.FC<KasirViewProps> = ({
           {/* Left Column: Santri & Kitab Selection (7 cols) */}
           <div className="lg:col-span-7 space-y-6">
             {/* Step 1: Santri Identification */}
-            <div className="glass-card p-5 sm:p-6">
-              <div className="flex items-center justify-between pb-3.5 border-b border-emerald-900/10">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded-xl bg-emerald-100/80 text-emerald-800 flex items-center justify-center font-bold text-xs">
+            <div className="glass-card p-4 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-emerald-900/10">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-7 h-7 rounded-xl bg-emerald-100/80 text-emerald-800 flex items-center justify-center font-bold text-xs shrink-0">
                     1
                   </div>
                   <h3 className="text-sm font-bold text-stone-900">Identifikasi Santri</h3>
                 </div>
                 <button
                   onClick={() => onOpenScanner('santri')}
-                  className="text-xs font-semibold text-emerald-800 hover:text-emerald-950 flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 cursor-pointer"
+                  className="text-xs font-semibold text-emerald-800 hover:text-emerald-950 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 cursor-pointer whitespace-nowrap"
                 >
                   <QrCode className="w-3.5 h-3.5" />
                   <span>Scan Kartu Santri</span>
@@ -351,18 +368,18 @@ export const KasirView: React.FC<KasirViewProps> = ({
 
               {selectedSantri ? (
                 /* Selected Santri Card Box */
-                <div className="mt-4 p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 relative">
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-12 h-14 rounded-lg bg-emerald-800 text-white flex flex-col items-center justify-center shadow-xs">
+                <div className="mt-4 p-3.5 sm:p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 relative">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="w-11 h-13 sm:w-12 sm:h-14 rounded-lg bg-emerald-800 text-white flex flex-col items-center justify-center shadow-xs shrink-0">
                         <User className="w-5 h-5 mb-0.5" />
                         <span className="text-[8px] font-bold">SANTRI</span>
                       </div>
-                      <div>
-                        <h4 className="text-base font-extrabold text-emerald-950 leading-tight">
+                      <div className="min-w-0 flex-1">
+                        <h4 className="text-base font-extrabold text-emerald-950 leading-tight break-words">
                           {selectedSantri.nama}
                         </h4>
-                        <div className="mt-1 flex flex-wrap gap-2 text-xs">
+                        <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
                           <span className="bg-white px-2 py-0.5 rounded-md font-semibold text-emerald-800 border border-emerald-200">
                             {selectedSantri.kelas}
                           </span>
@@ -370,24 +387,24 @@ export const KasirView: React.FC<KasirViewProps> = ({
                             {selectedSantri.kamar}
                           </span>
                         </div>
-                        <p className="text-[11px] font-mono text-emerald-800/80 mt-1">
+                        <p className="text-[11px] font-mono text-emerald-800/80 mt-1 break-all">
                           No. KK: <strong>{selectedSantri.kk}</strong>
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex flex-col gap-1.5 items-end">
+                    <div className="flex flex-row sm:flex-col gap-2 sm:gap-1.5 items-center sm:items-end justify-between sm:justify-start pt-2 sm:pt-0 border-t sm:border-t-0 border-emerald-200/60 shrink-0">
                       <button
                         onClick={() => onShowSantriCard(selectedSantri)}
-                        className="text-[11px] font-semibold text-blue-700 hover:text-blue-900 flex items-center gap-1 bg-white px-2 py-1 rounded-lg border border-blue-200 cursor-pointer"
+                        className="text-[11px] font-semibold text-blue-700 hover:text-blue-900 flex items-center gap-1 bg-white px-2.5 py-1.5 rounded-lg border border-blue-200 cursor-pointer"
                         title="Lihat Kartu Anggota Digital"
                       >
-                        <CreditCard className="w-3 h-3" />
+                        <CreditCard className="w-3.5 h-3.5" />
                         <span>Lihat Kartu</span>
                       </button>
                       <button
                         onClick={() => setSelectedSantri(null)}
-                        className="text-[11px] text-stone-500 hover:text-red-700 underline cursor-pointer"
+                        className="text-[11px] font-medium text-stone-500 hover:text-red-700 underline cursor-pointer py-1 px-1"
                       >
                         Ganti Santri
                       </button>
@@ -396,7 +413,7 @@ export const KasirView: React.FC<KasirViewProps> = ({
 
                   {/* Warning if santri has overdue or active loans */}
                   {activeLoansForSantri.length > 0 && (
-                    <div className="mt-3 pt-3 border-t border-emerald-200/60 flex items-center justify-between text-xs">
+                    <div className="mt-3 pt-3 border-t border-emerald-200/60 flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="text-stone-600">
                         Tanggungan aktif: <strong>{activeLoansForSantri.length} transaksi</strong>
                       </span>
@@ -455,7 +472,9 @@ export const KasirView: React.FC<KasirViewProps> = ({
                     /* Fast Quick Suggestions */
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       <span className="text-[11px] text-stone-400 w-full mb-0.5">Santri Terdaftar Cepat:</span>
-                      {santriList.slice(0, 4).map((s) => (
+                      {sortSantriList(santriList, santriDefaultSort.field, santriDefaultSort.order)
+                        .slice(0, 4)
+                        .map((s) => (
                         <button
                           key={s.id}
                           onClick={() => {
@@ -474,17 +493,17 @@ export const KasirView: React.FC<KasirViewProps> = ({
             </div>
 
             {/* Step 2: Kitab Selection */}
-            <div className="glass-card p-5 sm:p-6">
-              <div className="flex items-center justify-between pb-3.5 border-b border-emerald-900/10">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded-xl bg-emerald-100/80 text-emerald-800 flex items-center justify-center font-bold text-xs">
+            <div className="glass-card p-4 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-emerald-900/10">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-7 h-7 rounded-xl bg-emerald-100/80 text-emerald-800 flex items-center justify-center font-bold text-xs shrink-0">
                     2
                   </div>
                   <h3 className="text-sm font-bold text-stone-900">Pilih Kitab</h3>
                 </div>
                 <button
                   onClick={() => onOpenScanner('kitab')}
-                  className="text-xs font-semibold text-emerald-800 hover:text-emerald-950 flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50/80 border border-emerald-200/80 cursor-pointer"
+                  className="text-xs font-semibold text-emerald-800 hover:text-emerald-950 flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50/80 border border-emerald-200/80 cursor-pointer whitespace-nowrap"
                 >
                   <QrCode className="w-3.5 h-3.5" />
                   <span>Scan Kitab</span>
@@ -504,7 +523,7 @@ export const KasirView: React.FC<KasirViewProps> = ({
                 </div>
 
                 {/* Kitab list catalog quick grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-64 overflow-y-auto pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 lg:max-h-[26rem] overflow-y-auto pt-1">
                   {(filteredKitab.length > 0 ? filteredKitab : kitabList).map((kitab) => {
                     const isAlreadyInCart = cartKitabs.some((k) => k.id === kitab.id);
                     const isOutOfStock = kitab.stokTersedia <= 0;
@@ -575,7 +594,7 @@ export const KasirView: React.FC<KasirViewProps> = ({
 
           {/* Right Column: Checkout Summary & Cart (5 cols) */}
           <div className="lg:col-span-5 space-y-6">
-            <div className="glass-card p-5 sm:p-6 flex flex-col justify-between h-full">
+            <div className="glass-card p-4 sm:p-6 flex flex-col justify-between h-full">
               <div>
                 <div className="flex items-center justify-between pb-3.5 border-b border-emerald-900/10">
                   <h3 className="text-sm font-bold text-stone-900 flex items-center gap-2">
@@ -714,7 +733,7 @@ export const KasirView: React.FC<KasirViewProps> = ({
       ) : (
         /* ======================== MODE PENGEMBALIAN ======================== */
         <div className="space-y-6">
-          <div className="glass-card p-6">
+          <div className="glass-card p-4 sm:p-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-emerald-900/10">
               <div>
                 <h3 className="text-base font-bold text-stone-900">
@@ -752,7 +771,7 @@ export const KasirView: React.FC<KasirViewProps> = ({
                 value={tglKembali}
                 max={todayString}
                 onChange={(e) => setTglKembali(e.target.value)}
-                className="px-3 py-1.5 text-xs font-medium border border-blue-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full sm:w-auto px-3 py-1.5 text-xs font-medium border border-blue-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
               <span className="text-[11px] text-blue-800">
                 Bawaan hari ini. Denda dihitung dari tanggal ini.
@@ -776,10 +795,10 @@ export const KasirView: React.FC<KasirViewProps> = ({
                   return (
                     <div
                       key={loan.id}
-                      className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-stone-50/80 px-2 rounded-xl transition"
+                      className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-3.5 hover:bg-stone-50/80 px-1.5 sm:px-2 rounded-xl transition"
                     >
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
+                      <div className="space-y-1.5 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono text-xs font-bold text-stone-700 bg-stone-100 px-2 py-0.5 rounded border border-stone-200">
                             {loan.kodeTransaksi}
                           </span>
@@ -797,20 +816,20 @@ export const KasirView: React.FC<KasirViewProps> = ({
                           )}
                         </div>
 
-                        <div className="text-xs text-stone-600">
+                        <div className="text-xs text-stone-600 leading-relaxed">
                           <strong>Kitab:</strong>{' '}
                           {loan.kitabList.map((k) => `${k.nama} (${k.jilid})`).join(', ')}
                         </div>
 
-                        <div className="flex items-center gap-4 text-[11px] text-stone-500">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-stone-500">
                           <span>Pinjam: {loan.tglPinjam}</span>
-                          <span>•</span>
+                          <span className="text-stone-300">•</span>
                           <span className={isLate ? 'text-red-700 font-bold' : ''}>
                             Batas Kembali: {loan.tglJatuhTempo}
                           </span>
                           {isLate && (
                             <>
-                              <span>•</span>
+                              <span className="text-stone-300">•</span>
                               <span className="text-red-800 font-bold">
                                 Denda Ta'zir: Rp {loan.dendaTazir.toLocaleString('id-ID')}
                               </span>
@@ -819,11 +838,11 @@ export const KasirView: React.FC<KasirViewProps> = ({
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
                         {userRole !== 'pemantau' && (
                           <button
                             onClick={() => handleExecuteReturn(loan)}
-                            className="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-xl text-xs font-bold shadow-sm transition active:scale-95 flex items-center gap-1.5 cursor-pointer"
+                            className="flex-1 md:flex-initial px-4 py-2.5 md:py-2 min-h-[40px] bg-blue-700 hover:bg-blue-800 text-white rounded-xl text-xs font-bold shadow-sm transition active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             <CheckCircle2 className="w-4 h-4" />
                             <span>Proses Pengembalian</span>
@@ -831,7 +850,7 @@ export const KasirView: React.FC<KasirViewProps> = ({
                         )}
                         <button
                           onClick={() => onShowReceipt(loan, 'pinjam')}
-                          className="p-2 border border-stone-300 hover:bg-stone-100 rounded-xl text-stone-600 transition cursor-pointer"
+                          className="min-h-[40px] min-w-[40px] p-2 border border-stone-300 hover:bg-stone-100 rounded-xl text-stone-600 transition cursor-pointer flex items-center justify-center"
                           title="Cetak Ulang Struk Peminjaman"
                         >
                           <Printer className="w-4 h-4" />

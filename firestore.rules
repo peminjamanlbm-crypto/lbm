@@ -116,7 +116,9 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'namaMadrasah', 'subJudul', 'subjudul', 'pesantren', 'alamat', 'telepon', 'logoUrl',
           'namaPetugas', 'lamaPinjamHari', 'maxPinjamBuku', 'dendaPerHari', 'sanksiTazir',
-          'formatStruk', 'receiptPaperSize', 'autoPrintReceipt', 'pesanKakiStruk',
+          'formatStruk', 'receiptPaperSize', 'formatLabelKitab',
+          'sortKitabField', 'sortKitabOrder', 'sortSantriField', 'sortSantriOrder',
+          'autoPrintReceipt', 'pesanKakiStruk',
           'daftarShift', 'daftarKasir', 'pinAdmin', 'pinPengurus', 'ownerUid'
         ])
         && data.namaMadrasah is string && data.namaMadrasah.size() >= 1 && data.namaMadrasah.size() <= 160
@@ -131,8 +133,13 @@ service cloud.firestore {
         && data.maxPinjamBuku is number && data.maxPinjamBuku >= 1 && data.maxPinjamBuku <= 50
         && data.dendaPerHari is number && data.dendaPerHari >= 0 && data.dendaPerHari <= 1000000
         && (!('sanksiTazir' in data) || (data.sanksiTazir is string && data.sanksiTazir.size() <= 300))
-        && data.formatStruk in ['58mm', '80mm']
-        && (!('receiptPaperSize' in data) || data.receiptPaperSize in ['58mm', '80mm'])
+        && data.formatStruk in ['58mm', '80mm', 'a5']
+        && (!('receiptPaperSize' in data) || data.receiptPaperSize in ['58mm', '80mm', 'a5'])
+        && (!('formatLabelKitab' in data) || data.formatLabelKitab in ['a4-grid', 'tj-103', 'thermal-50x30', 'thermal-40x30', 'thermal-60x40', 'thermal-58mm'])
+        && (!('sortKitabField' in data) || data.sortKitabField in ['kode', 'nama', 'jilid', 'cetakan', 'kategori', 'stokTersedia', 'rak'])
+        && (!('sortKitabOrder' in data) || data.sortKitabOrder in ['asc', 'desc'])
+        && (!('sortSantriField' in data) || data.sortSantriField in ['nama', 'nomor', 'kk', 'kelas', 'kamar'])
+        && (!('sortSantriOrder' in data) || data.sortSantriOrder in ['asc', 'desc'])
         && (!('autoPrintReceipt' in data) || data.autoPrintReceipt is bool)
         && (!('pesanKakiStruk' in data) || (data.pesanKakiStruk is string && data.pesanKakiStruk.size() <= 300))
         && (!('daftarShift' in data) || (data.daftarShift is list && data.daftarShift.size() <= 30 && (data.daftarShift.size() == 0 || data.daftarShift[0] is map)))
@@ -231,7 +238,9 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'namaMadrasah', 'subJudul', 'subjudul', 'pesantren', 'alamat', 'telepon', 'logoUrl',
             'namaPetugas', 'lamaPinjamHari', 'maxPinjamBuku', 'dendaPerHari', 'sanksiTazir',
-            'formatStruk', 'receiptPaperSize', 'autoPrintReceipt', 'pesanKakiStruk',
+            'formatStruk', 'receiptPaperSize', 'formatLabelKitab',
+            'sortKitabField', 'sortKitabOrder', 'sortSantriField', 'sortSantriOrder',
+            'autoPrintReceipt', 'pesanKakiStruk',
             'daftarShift', 'daftarKasir', 'pinAdmin', 'pinPengurus', 'ownerUid'
           ]);
         allow delete: if isValidId(workspaceId) && isValidId(configId) && hasWorkspaceAccess(workspaceId);

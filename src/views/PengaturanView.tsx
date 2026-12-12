@@ -23,10 +23,25 @@ import { DEFAULT_PENGURUS_PIN } from '../lib/pengurusPin';
 import { askConfirm, showAlert } from '../lib/dialogs';
 import { sound } from '../lib/audio';
 import {
+  LABEL_KITAB_PRESETS,
+  normalizeFormatLabelKitab,
+  normalizeFormatStruk,
+  STRUK_PAPER_PRESETS,
+} from '../lib/printPresets';
+import {
+  KITAB_SORT_OPTIONS,
+  normalizeKitabSortField,
+  normalizeSantriSortField,
+  normalizeSortOrder,
+  SANTRI_SORT_OPTIONS,
+} from '../lib/sorting';
+import {
   Settings,
   Building,
   Clock,
   Printer,
+  QrCode,
+  ArrowUpDown,
   Database,
   Save,
   RotateCcw,
@@ -61,6 +76,12 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
 }) => {
   const [formData, setFormData] = useState<PengaturanMadrasah>(() => ({
     ...pengaturan,
+    formatStruk: normalizeFormatStruk(pengaturan.formatStruk),
+    formatLabelKitab: normalizeFormatLabelKitab(pengaturan.formatLabelKitab),
+    sortKitabField: normalizeKitabSortField(pengaturan.sortKitabField),
+    sortKitabOrder: normalizeSortOrder(pengaturan.sortKitabOrder),
+    sortSantriField: normalizeSantriSortField(pengaturan.sortSantriField),
+    sortSantriOrder: normalizeSortOrder(pengaturan.sortSantriOrder),
     pinAdmin: pengaturan.pinAdmin || getAdminPin(),
     pinPengurus: pengaturan.pinPengurus || DEFAULT_PENGURUS_PIN,
   }));
@@ -91,6 +112,12 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
   useEffect(() => {
     setFormData({
       ...pengaturan,
+      formatStruk: normalizeFormatStruk(pengaturan.formatStruk),
+      formatLabelKitab: normalizeFormatLabelKitab(pengaturan.formatLabelKitab),
+      sortKitabField: normalizeKitabSortField(pengaturan.sortKitabField),
+      sortKitabOrder: normalizeSortOrder(pengaturan.sortKitabOrder),
+      sortSantriField: normalizeSantriSortField(pengaturan.sortSantriField),
+      sortSantriOrder: normalizeSortOrder(pengaturan.sortSantriOrder),
       pinAdmin: pengaturan.pinAdmin || getAdminPin(),
       pinPengurus: pengaturan.pinPengurus || DEFAULT_PENGURUS_PIN,
     });
@@ -274,7 +301,20 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
       return;
     }
 
-    const payload: PengaturanMadrasah = { ...formData, pinAdmin, pinPengurus };
+    const formatStruk = normalizeFormatStruk(formData.formatStruk);
+    const formatLabelKitab = normalizeFormatLabelKitab(formData.formatLabelKitab);
+    const payload: PengaturanMadrasah = {
+      ...formData,
+      formatStruk,
+      receiptPaperSize: formatStruk,
+      formatLabelKitab,
+      sortKitabField: normalizeKitabSortField(formData.sortKitabField),
+      sortKitabOrder: normalizeSortOrder(formData.sortKitabOrder),
+      sortSantriField: normalizeSantriSortField(formData.sortSantriField),
+      sortSantriOrder: normalizeSortOrder(formData.sortSantriOrder),
+      pinAdmin,
+      pinPengurus,
+    };
     setFormData(payload);
     savePengaturan(payload);
     setAdminPin(pinAdmin);
@@ -405,26 +445,26 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
   return (
     <div className="space-y-6">
       {userRole !== 'admin' && (
-        <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-900 flex items-center justify-between gap-3 shadow-xs">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-amber-200 text-amber-800">
+        <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-900 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
+            <div className="p-2 rounded-xl bg-amber-200 text-amber-800 shrink-0">
               <Lock className="w-5 h-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h4 className="text-xs font-black">Akses Pengaturan Dibatasi (Hanya Admin)</h4>
-              <p className="text-[11px] text-amber-800 mt-0.5">
+              <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
                 Konfigurasi lembaga, tarif ta'zir, dan reset database hanya dapat diubah oleh <strong>Admin Utama</strong>. Anda saat ini aktif sebagai <strong>{userRole === 'kasir' ? 'Kasir (PC Madrasah)' : 'Pemantau (HP Pengurus)'}</strong>.
               </p>
             </div>
           </div>
-          <span className="hidden sm:inline px-3 py-1 bg-amber-200 text-amber-900 rounded-lg text-xs font-bold font-mono">
+          <span className="hidden sm:inline px-3 py-1 bg-amber-200 text-amber-900 rounded-lg text-xs font-bold font-mono shrink-0">
             HANYA BACA
           </span>
         </div>
       )}
 
       {/* Top Banner */}
-      <div className="glass-card p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="glass-card p-4 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-base font-bold text-stone-900">
             Pengaturan Sistem Maktabah
@@ -444,11 +484,11 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* SECTION: IMPORT LOGO RESMI MADRASAH */}
-        <div className="glass-card p-6 space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-stone-100">
-            <div className="flex items-center gap-2">
-              <ImageIcon className="w-5 h-5 text-emerald-800" />
-              <div>
+        <div className="glass-card p-4 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-stone-100">
+            <div className="flex items-center gap-2 min-w-0">
+              <ImageIcon className="w-5 h-5 text-emerald-800 shrink-0" />
+              <div className="min-w-0">
                 <h3 className="text-sm font-bold text-stone-900">
                   Logo Resmi Madrasah / Pondok Pesantren
                 </h3>
@@ -541,7 +581,7 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
         </div>
 
         {/* Section 1: Identitas Madrasah */}
-        <div className="glass-card p-6 space-y-4">
+        <div className="glass-card p-4 sm:p-6 space-y-4">
           <div className="flex items-center gap-2 pb-3 border-b border-stone-100">
             <Building className="w-5 h-5 text-emerald-800" />
             <h3 className="text-sm font-bold text-stone-900">
@@ -628,10 +668,10 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
         </div>
 
         {/* Section 2: Pengaturan Shift Kasir */}
-        <div className="glass-card p-6 space-y-4">
+        <div className="glass-card p-4 sm:p-6 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-stone-100">
             <div className="flex items-center gap-2">
-              <Clock className="w-5 h-5 text-emerald-800" />
+              <Clock className="w-5 h-5 text-emerald-800 shrink-0" />
               <div>
                 <h3 className="text-sm font-bold text-stone-900">
                   2. Jadwal & Shift Tugas Kasir Maktabah
@@ -644,14 +684,14 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
           </div>
 
           {/* List of Shifts */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {(formData.daftarShift || []).map((shift) => (
               <div
                 key={shift.id}
-                className="p-3.5 rounded-xl border border-stone-200 bg-stone-50 flex items-center justify-between"
+                className="p-3.5 rounded-xl border border-stone-200 bg-stone-50 flex items-center justify-between gap-2"
               >
-                <div>
-                  <div className="text-xs font-bold text-stone-900">{shift.namaShift}</div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-stone-900 truncate">{shift.namaShift}</div>
                   <div className="text-[11px] text-emerald-700 font-mono mt-0.5">
                     {shift.jamMulai} - {shift.jamSelesai} WIB
                   </div>
@@ -659,7 +699,7 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleDeleteShift(shift.id)}
-                  className="p-1.5 rounded-lg text-stone-400 hover:text-red-700 hover:bg-red-50 transition cursor-pointer"
+                  className="p-1.5 rounded-lg text-stone-400 hover:text-red-700 hover:bg-red-50 transition cursor-pointer shrink-0"
                   title="Hapus Shift"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -669,7 +709,7 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
           </div>
 
           {/* Add Shift Mini Form */}
-          <div className="p-3.5 rounded-xl bg-emerald-50/50 border border-emerald-200 flex flex-col sm:flex-row items-center gap-3">
+          <div className="p-3.5 rounded-xl bg-emerald-50/50 border border-emerald-200 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             <div className="flex-1 w-full sm:w-auto">
               <input
                 type="text"
@@ -679,24 +719,24 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
                 className="w-full px-3 py-2 text-xs border border-stone-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
               />
             </div>
-            <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
               <input
                 type="time"
                 value={newShiftMulai}
                 onChange={(e) => setNewShiftMulai(e.target.value)}
-                className="px-2.5 py-1.5 text-xs font-mono border border-stone-300 rounded-lg bg-white"
+                className="flex-1 sm:flex-initial min-w-0 px-2.5 py-2 text-xs font-mono border border-stone-300 rounded-lg bg-white"
               />
-              <span className="text-xs text-stone-500">-</span>
+              <span className="text-xs text-stone-500 shrink-0">-</span>
               <input
                 type="time"
                 value={newShiftSelesai}
                 onChange={(e) => setNewShiftSelesai(e.target.value)}
-                className="px-2.5 py-1.5 text-xs font-mono border border-stone-300 rounded-lg bg-white"
+                className="flex-1 sm:flex-initial min-w-0 px-2.5 py-2 text-xs font-mono border border-stone-300 rounded-lg bg-white"
               />
               <button
                 type="button"
                 onClick={handleAddShift}
-                className="px-3 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition"
+                className="w-full sm:w-auto min-h-[38px] px-3.5 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Tambah Shift</span>
@@ -706,7 +746,7 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
         </div>
 
         {/* Section 3: Daftar Akun / Petugas Kasir */}
-        <div className="glass-card p-6 space-y-4">
+        <div className="glass-card p-4 sm:p-6 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-stone-100">
             <div className="flex items-center gap-2">
               <UserCheck className="w-5 h-5 text-emerald-800" />
@@ -784,7 +824,7 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
         </div>
 
         {/* Section 4: Kebijakan Peminjaman & Ta'zir */}
-        <div className="glass-card p-6 space-y-4">
+        <div className="glass-card p-4 sm:p-6 space-y-4">
           <div className="flex items-center gap-2 pb-3 border-b border-stone-100">
             <Shield className="w-5 h-5 text-emerald-800" />
             <h3 className="text-sm font-bold text-stone-900">
@@ -852,78 +892,262 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
           </div>
         </div>
 
-        {/* Section 5: Format Struk Kasir Printer Thermal */}
-        <div className="glass-card p-6 space-y-4">
-          <div className="flex items-center gap-2 pb-3 border-b border-stone-100">
-            <Printer className="w-5 h-5 text-emerald-800" />
-            <h3 className="text-sm font-bold text-stone-900">
-              5. Format Cetak Struk Kasir Thermal
-            </h3>
+        {/* Section 5: Pengaturan Kertas Cetak Struk Nota & Label QR Kitab (Standar Indonesia) */}
+        <div className="glass-card p-4 sm:p-6 space-y-6">
+          <div className="flex items-start sm:items-center gap-2.5 pb-3 border-b border-stone-100">
+            <Printer className="w-5 h-5 text-emerald-800 shrink-0 mt-0.5 sm:mt-0" />
+            <div>
+              <h3 className="text-sm font-bold text-stone-900">
+                5. Pengaturan Kertas Cetak Struk Nota &amp; Label QR Kitab (Standar Indonesia)
+              </h3>
+              <p className="text-[11px] text-stone-500 mt-0.5">
+                Pilih ukuran kertas dan stiker label umum di Indonesia agar hasil cetakan pas, tajam, dan tidak terpotong.
+              </p>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1">
-                Lebar Kertas Printer Kasir
+          {/* 5A. Kertas Struk Nota Kasir */}
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="text-xs font-bold text-stone-800 flex items-center gap-1.5">
+                <Printer className="w-4 h-4 text-emerald-700" />
+                <span>A. Ukuran Kertas Struk Nota Kasir</span>
               </label>
-              <div className="flex gap-4 mt-2">
-                <label className="flex items-center gap-2 text-xs cursor-pointer">
-                  <input
-                    type="radio"
-                    name="formatStruk"
-                    value="58mm"
-                    checked={formData.formatStruk === '58mm'}
-                    onChange={() => handleChange('formatStruk', '58mm')}
-                  />
-                  <span>58 mm (Printer Kasir Mini / Bluetooth)</span>
-                </label>
-                <label className="flex items-center gap-2 text-xs cursor-pointer">
-                  <input
-                    type="radio"
-                    name="formatStruk"
-                    value="80mm"
-                    checked={formData.formatStruk === '80mm'}
-                    onChange={() => handleChange('formatStruk', '80mm')}
-                  />
-                  <span>80 mm (Printer POS Kasir Standar)</span>
+              <span className="text-[11px] font-mono text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-lg border border-emerald-200">
+                Aktif: {STRUK_PAPER_PRESETS.find((p) => p.id === normalizeFormatStruk(formData.formatStruk))?.shortLabel}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {STRUK_PAPER_PRESETS.map((preset) => {
+                const selected = normalizeFormatStruk(formData.formatStruk) === preset.id;
+                return (
+                  <label
+                    key={preset.id}
+                    className={`p-3.5 rounded-xl border-2 cursor-pointer transition flex flex-col justify-between gap-2 ${
+                      selected
+                        ? 'border-emerald-700 bg-emerald-50/70 shadow-xs'
+                        : 'border-stone-200 bg-stone-50/60 hover:border-stone-300'
+                    }`}
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <input
+                        type="radio"
+                        name="formatStruk"
+                        value={preset.id}
+                        checked={selected}
+                        onChange={() => handleChange('formatStruk', preset.id)}
+                        className="mt-0.5 accent-emerald-800 cursor-pointer shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-stone-900 leading-snug">
+                          {preset.label}
+                        </div>
+                        <div className="text-[10px] font-mono font-semibold text-emerald-800 mt-0.5">
+                          Kertas: {preset.paperSizeLabel} · Area cetak {preset.printableWidthMm} mm
+                        </div>
+                        <p className="text-[10.5px] text-stone-600 mt-1 leading-snug">
+                          {preset.printerTypes}
+                        </p>
+                      </div>
+                    </div>
+                    <p className="text-[10px] text-stone-500 border-t border-stone-200/80 pt-1.5 leading-snug">
+                      {preset.description}
+                    </p>
+                  </label>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+              <div className="flex items-center gap-2.5 p-3 rounded-xl bg-stone-50 border border-stone-200">
+                <input
+                  type="checkbox"
+                  id="autoPrintReceipt"
+                  checked={formData.autoPrintReceipt}
+                  onChange={(e) => handleChange('autoPrintReceipt', e.target.checked)}
+                  className="w-4 h-4 rounded text-emerald-800 focus:ring-emerald-600 cursor-pointer shrink-0"
+                />
+                <label htmlFor="autoPrintReceipt" className="text-xs font-bold text-stone-700 cursor-pointer leading-snug">
+                  Tampilkan Dialog Cetak Struk Otomatis Saat Selesai Transaksi
                 </label>
               </div>
+
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">
+                  Pesan Do'a / Catatan Kaki di Struk Nota
+                </label>
+                <input
+                  type="text"
+                  value={formData.pesanKakiStruk || ''}
+                  onChange={(e) => handleChange('pesanKakiStruk', e.target.value)}
+                  placeholder="Contoh: Semoga Berkah Ilmu & Manfaat. Harap menjaga kitab dengan adab santri."
+                  className="w-full px-3.5 py-2 text-xs border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-stone-50"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 5B. Kertas & Stiker Label QR Code Kitab */}
+          <div className="space-y-3 pt-4 border-t border-stone-100">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="text-xs font-bold text-stone-800 flex items-center gap-1.5">
+                <QrCode className="w-4 h-4 text-emerald-700" />
+                <span>B. Ukuran Kertas &amp; Stiker Label QR Code Kitab</span>
+              </label>
+              <span className="text-[11px] font-mono text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-lg border border-emerald-200">
+                Aktif: {LABEL_KITAB_PRESETS.find((p) => p.id === normalizeFormatLabelKitab(formData.formatLabelKitab))?.shortLabel}
+              </span>
             </div>
 
-            <div className="flex items-center gap-2 pt-4">
-              <input
-                type="checkbox"
-                id="autoPrintReceipt"
-                checked={formData.autoPrintReceipt}
-                onChange={(e) => handleChange('autoPrintReceipt', e.target.checked)}
-                className="w-4 h-4 rounded text-emerald-800 focus:ring-emerald-600 cursor-pointer"
-              />
-              <label htmlFor="autoPrintReceipt" className="text-xs font-bold text-stone-700 cursor-pointer">
-                Tampilkan Dialog Cetak Struk Otomatis Saat Selesai Transaksi
-              </label>
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="block text-xs font-bold text-stone-700 mb-1">
-                Pesan Do'a / Catatan Kaki di Struk Kasir
-              </label>
-              <input
-                type="text"
-                value={formData.pesanKakiStruk || ''}
-                onChange={(e) => handleChange('pesanKakiStruk', e.target.value)}
-                placeholder="Contoh: Semoga Berkah Ilmu & Manfaat. Harap menjaga kitab dengan adab santri."
-                className="w-full px-3.5 py-2 text-xs border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-stone-50"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {LABEL_KITAB_PRESETS.map((preset) => {
+                const selected = normalizeFormatLabelKitab(formData.formatLabelKitab) === preset.id;
+                return (
+                  <label
+                    key={preset.id}
+                    className={`p-3.5 rounded-xl border-2 cursor-pointer transition flex flex-col justify-between gap-2 ${
+                      selected
+                        ? 'border-emerald-700 bg-emerald-50/70 shadow-xs'
+                        : 'border-stone-200 bg-stone-50/60 hover:border-stone-300'
+                    }`}
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <input
+                        type="radio"
+                        name="formatLabelKitab"
+                        value={preset.id}
+                        checked={selected}
+                        onChange={() => handleChange('formatLabelKitab', preset.id)}
+                        className="mt-0.5 accent-emerald-800 cursor-pointer shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-stone-900 leading-snug">
+                          {preset.label}
+                        </div>
+                        <div className="text-[10px] font-mono font-semibold text-emerald-800 mt-0.5">
+                          {preset.dimensionsLabel} · QR {preset.qrSizeMm} mm
+                        </div>
+                        <p className="text-[10.5px] text-stone-600 mt-1 leading-snug">
+                          {preset.printerTypes}
+                        </p>
+                      </div>
+                    </div>
+                    <p className="text-[10px] text-stone-500 border-t border-stone-200/80 pt-1.5 leading-snug">
+                      {preset.description}
+                    </p>
+                  </label>
+                );
+              })}
             </div>
           </div>
         </div>
 
-        {/* Section 6: Keamanan PIN Akses */}
-        <div className="glass-card p-6 space-y-4">
+        {/* Section 6: Urutan Default Data Kitab & Santri */}
+        <div className="glass-card p-4 sm:p-6 space-y-4">
+          <div className="flex items-start sm:items-center gap-2.5 pb-3 border-b border-stone-100">
+            <ArrowUpDown className="w-5 h-5 text-emerald-800 shrink-0 mt-0.5 sm:mt-0" />
+            <div>
+              <h3 className="text-sm font-bold text-stone-900">
+                6. Urutan Default Data Kitab &amp; Santri (Pengaturan Admin)
+              </h3>
+              <p className="text-[11px] text-stone-500 mt-0.5">
+                Tentukan urutan awal saat membuka Database Kitab, Database Santri, pencarian Kasir, dan ekspor Excel.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Urutan Default Kitab */}
+            <div className="rounded-xl border border-emerald-900/15 bg-emerald-50/40 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-stone-900">Urutan Default Database Kitab</span>
+                <span className="text-[10px] font-mono font-bold text-emerald-800 bg-white px-2 py-0.5 rounded border border-emerald-200">
+                  {KITAB_SORT_OPTIONS.find((o) => o.value === normalizeKitabSortField(formData.sortKitabField))?.label}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                    Urutkan Berdasarkan
+                  </label>
+                  <select
+                    value={normalizeKitabSortField(formData.sortKitabField)}
+                    onChange={(e) => handleChange('sortKitabField', e.target.value)}
+                    className="w-full px-3 py-2 text-xs font-semibold border border-stone-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  >
+                    {KITAB_SORT_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                    Arah Urutan
+                  </label>
+                  <select
+                    value={normalizeSortOrder(formData.sortKitabOrder)}
+                    onChange={(e) => handleChange('sortKitabOrder', e.target.value)}
+                    className="w-full px-3 py-2 text-xs font-semibold border border-stone-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  >
+                    <option value="asc">Naik (A → Z / Kecil → Besar)</option>
+                    <option value="desc">Turun (Z → A / Besar → Kecil)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* Urutan Default Santri */}
+            <div className="rounded-xl border border-emerald-900/15 bg-emerald-50/40 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-stone-900">Urutan Default Database Santri</span>
+                <span className="text-[10px] font-mono font-bold text-emerald-800 bg-white px-2 py-0.5 rounded border border-emerald-200">
+                  {SANTRI_SORT_OPTIONS.find((o) => o.value === normalizeSantriSortField(formData.sortSantriField))?.label}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                    Urutkan Berdasarkan
+                  </label>
+                  <select
+                    value={normalizeSantriSortField(formData.sortSantriField)}
+                    onChange={(e) => handleChange('sortSantriField', e.target.value)}
+                    className="w-full px-3 py-2 text-xs font-semibold border border-stone-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  >
+                    {SANTRI_SORT_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                    Arah Urutan
+                  </label>
+                  <select
+                    value={normalizeSortOrder(formData.sortSantriOrder)}
+                    onChange={(e) => handleChange('sortSantriOrder', e.target.value)}
+                    className="w-full px-3 py-2 text-xs font-semibold border border-stone-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  >
+                    <option value="asc">Naik (A → Z / Kecil → Besar)</option>
+                    <option value="desc">Turun (Z → A / Besar → Kecil)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 7: Keamanan PIN Akses */}
+        <div className="glass-card p-4 sm:p-6 space-y-4">
           <div className="flex items-center gap-2 pb-3 border-b border-stone-100">
             <KeyRound className="w-5 h-5 text-emerald-800" />
             <h3 className="text-sm font-bold text-stone-900">
-              6. Keamanan PIN Akses Aplikasi
+              7. Keamanan PIN Akses Aplikasi
             </h3>
           </div>
 
@@ -1001,7 +1225,7 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
           <button
             type="submit"
             disabled={userRole !== 'admin'}
-            className="px-8 py-3 bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 text-white font-extrabold text-sm rounded-xl shadow-lg transition active:scale-98 flex items-center gap-2 cursor-pointer"
+            className="w-full sm:w-auto px-8 py-3 bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 text-white font-extrabold text-sm rounded-xl shadow-lg transition active:scale-98 flex items-center justify-center gap-2 cursor-pointer"
             title={userRole !== 'admin' ? 'Hanya Admin yang dapat menyimpan pengaturan' : 'Simpan semua perubahan'}
           >
             <Save className="w-4 h-4" />
@@ -1012,12 +1236,12 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
         </div>
       </form>
 
-      {/* Section 7: Cadangan & Pemulihan Database */}
-      <div className="glass-card p-6 space-y-4">
+      {/* Section 8: Cadangan & Pemulihan Database */}
+      <div className="glass-card p-4 sm:p-6 space-y-4">
         <div className="flex items-center gap-2 pb-3 border-b border-stone-100">
           <Database className="w-5 h-5 text-emerald-800" />
           <h3 className="text-sm font-bold text-stone-900">
-            7. Cadangan & Pemulihan Database Offline-First
+            8. Cadangan & Pemulihan Database Offline-First
           </h3>
         </div>
 
@@ -1105,14 +1329,14 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
         </div>
       </div>
 
-      {/* Section 8: Aplikasi Baru dengan Database Baru & Auto-Sync */}
-      <div className="glass-card p-6 space-y-4">
+      {/* Section 9: Aplikasi Baru dengan Database Baru & Auto-Sync */}
+      <div className="glass-card p-4 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-emerald-900/10 gap-2">
           <div className="flex items-center gap-2">
             <Cloud className="w-5 h-5 text-emerald-800" />
             <div>
               <h3 className="text-sm font-bold text-stone-900">
-                8. Aplikasi Baru, Database Baru & Sinkronisasi Otomatis
+                9. Aplikasi Baru, Database Baru & Sinkronisasi Otomatis
               </h3>
               <p className="text-[11px] text-stone-500">
                 Aplikasi berjalan penuh secara lokal tanpa internet, lalu otomatis memperbarui database cloud saat internet tersambung.

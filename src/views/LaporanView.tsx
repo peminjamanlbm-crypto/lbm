@@ -136,7 +136,7 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
       )}
 
       {/* Top Banner & Export Actions */}
-      <div className="glass-card p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 no-print">
+      <div className="glass-card p-4 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 no-print">
         <div>
           <h2 className="text-base font-bold text-stone-900">
             Laporan & Rekapitulasi Sirkulasi
@@ -149,14 +149,14 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => exportPeminjamanToExcel('semua')}
-            className="px-4 py-2 rounded-xl border border-emerald-700/20 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-900 text-xs font-bold flex items-center gap-2 transition cursor-pointer whitespace-nowrap"
+            className="flex-1 sm:flex-initial justify-center px-4 py-2 rounded-xl border border-emerald-700/20 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-900 text-xs font-bold flex items-center gap-2 transition cursor-pointer whitespace-nowrap"
           >
             <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
             <span>Ekspor Excel</span>
           </button>
           <button
             onClick={handlePrintPDF}
-            className="px-4 py-2 rounded-xl bg-emerald-900 hover:bg-emerald-950 text-white text-xs font-bold flex items-center gap-2 transition active:scale-95 cursor-pointer shadow-sm whitespace-nowrap"
+            className="flex-1 sm:flex-initial justify-center px-4 py-2 rounded-xl bg-emerald-900 hover:bg-emerald-950 text-white text-xs font-bold flex items-center gap-2 transition active:scale-95 cursor-pointer shadow-sm whitespace-nowrap"
           >
             <Printer className="w-4 h-4 text-emerald-200" />
             <span>Cetak Laporan / PDF</span>
@@ -165,34 +165,34 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
       </div>
 
       {/* Key Metric Stat Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums">
-        <div className="glass-card p-4 sm:p-5 flex items-center gap-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 tabular-nums">
+        <div className="glass-card p-4 sm:p-5 flex items-center gap-3.5 min-w-0">
           <div className="w-11 h-11 rounded-2xl bg-emerald-100/70 text-emerald-800 flex items-center justify-center shrink-0">
             <Users className="w-5 h-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <span className="text-xs font-medium text-stone-500 block">Total Santri</span>
             <span className="text-xl font-extrabold text-stone-900 leading-tight">{santriList.length}</span>
             <span className="text-[11px] text-stone-400 block">QR KK aktif</span>
           </div>
         </div>
 
-        <div className="glass-card p-4 sm:p-5 flex items-center gap-3.5">
+        <div className="glass-card p-4 sm:p-5 flex items-center gap-3.5 min-w-0">
           <div className="w-11 h-11 rounded-2xl bg-emerald-100/70 text-emerald-800 flex items-center justify-center shrink-0">
             <BookOpen className="w-5 h-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <span className="text-xs font-medium text-stone-500 block">Koleksi Kitab</span>
             <span className="text-xl font-extrabold text-stone-900 leading-tight">{kitabList.length}</span>
             <span className="text-[11px] text-emerald-700 font-semibold block">{totalBuku} eksemplar</span>
           </div>
         </div>
 
-        <div className="glass-card p-4 sm:p-5 flex items-center gap-3.5">
+        <div className="glass-card p-4 sm:p-5 flex items-center gap-3.5 min-w-0">
           <div className="w-11 h-11 rounded-2xl bg-amber-100/70 text-amber-800 flex items-center justify-center shrink-0">
             <TrendingUp className="w-5 h-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <span className="text-xs font-medium text-stone-500 block">Dipinjam Aktif</span>
             <span className="text-xl font-extrabold text-stone-900 leading-tight">
               {activeLoans.length + overdueLoans.length}
@@ -201,14 +201,14 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
           </div>
         </div>
 
-        <div className="glass-card p-4 sm:p-5 flex items-center gap-3.5">
+        <div className="glass-card p-4 sm:p-5 flex items-center gap-3.5 min-w-0">
           <div className="w-11 h-11 rounded-2xl bg-red-100/70 text-red-700 flex items-center justify-center shrink-0">
             <AlertTriangle className="w-5 h-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <span className="text-xs font-medium text-stone-500 block">Terlambat</span>
             <span className="text-xl font-extrabold text-red-700 leading-tight">{overdueLoans.length}</span>
-            <span className="text-[11px] text-red-600 font-semibold block">
+            <span className="text-[11px] text-red-600 font-semibold block truncate">
               Rp {totalDenda.toLocaleString('id-ID')}
             </span>
           </div>
@@ -217,10 +217,10 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
 
       {/* Two-Column Analytics */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="glass-card p-5 sm:p-6">
-          <div className="flex items-center justify-between pb-3 border-b border-emerald-900/10 mb-3">
+        <div className="glass-card p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-emerald-900/10 mb-3">
             <h3 className="text-sm font-bold text-stone-900 flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-emerald-700" />
+              <BookOpen className="w-4 h-4 text-emerald-700 shrink-0" />
               <span>Kitab Paling Sering Dipinjam Santri</span>
             </h3>
             <span className="text-[11px] text-stone-400">Peringkat Sirkulasi</span>
@@ -231,19 +231,19 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
               <p className="text-xs text-stone-400 text-center py-6">Belum ada riwayat peminjaman.</p>
             ) : (
               topBooks.map((item, idx) => (
-                <div key={idx} className="flex items-center justify-between p-2.5 rounded-xl bg-stone-50">
-                  <div className="flex items-center gap-3">
-                    <span className="w-6 h-6 rounded-lg bg-emerald-800 text-white text-xs font-bold flex items-center justify-center">
+                <div key={idx} className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-stone-50">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <span className="w-6 h-6 rounded-lg bg-emerald-800 text-white text-xs font-bold flex items-center justify-center shrink-0">
                       {idx + 1}
                     </span>
-                    <div>
-                      <h4 className="font-bold text-xs text-stone-900">{item.nama}</h4>
-                      <p className="text-[10px] text-stone-500">
+                    <div className="min-w-0 flex-1">
+                      <h4 className="font-bold text-xs text-stone-900 truncate">{item.nama}</h4>
+                      <p className="text-[10px] text-stone-500 truncate">
                         {[item.jilid, item.cetakan].filter(Boolean).join(' • ')}
                       </p>
                     </div>
                   </div>
-                  <span className="px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-900 text-xs font-extrabold">
+                  <span className="px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-900 text-xs font-extrabold shrink-0 whitespace-nowrap">
                     {item.count}x Dipinjam
                   </span>
                 </div>
@@ -253,10 +253,10 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
         </div>
 
         {/* Santri Paling Aktif */}
-        <div className="glass-card p-5 sm:p-6">
-          <div className="flex items-center justify-between pb-3 border-b border-emerald-900/10 mb-3">
+        <div className="glass-card p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-emerald-900/10 mb-3">
             <h3 className="text-sm font-bold text-stone-900 flex items-center gap-2">
-              <Award className="w-4 h-4 text-amber-600" />
+              <Award className="w-4 h-4 text-amber-600 shrink-0" />
               <span>Santri Paling Aktif Membaca & Meminjam</span>
             </h3>
             <span className="text-[11px] text-stone-400">Apresiasi Mutala'ah</span>
@@ -267,17 +267,17 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
               <p className="text-xs text-stone-400 text-center py-6">Belum ada riwayat peminjaman.</p>
             ) : (
               topBorrowers.map((santri, idx) => (
-                <div key={idx} className="flex items-center justify-between p-2.5 rounded-xl bg-stone-50">
-                  <div className="flex items-center gap-3">
-                    <span className="w-6 h-6 rounded-lg bg-amber-600 text-white text-xs font-bold flex items-center justify-center">
+                <div key={idx} className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-stone-50">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <span className="w-6 h-6 rounded-lg bg-amber-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
                       {idx + 1}
                     </span>
-                    <div>
-                      <h4 className="font-bold text-xs text-stone-900">{santri.nama}</h4>
-                      <p className="text-[10px] text-stone-500">Kamar: {santri.kamar}</p>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="font-bold text-xs text-stone-900 truncate">{santri.nama}</h4>
+                      <p className="text-[10px] text-stone-500 truncate">Kamar: {santri.kamar}</p>
                     </div>
                   </div>
-                  <span className="px-2.5 py-1 rounded-md bg-amber-100 text-amber-900 text-xs font-extrabold">
+                  <span className="px-2.5 py-1 rounded-md bg-amber-100 text-amber-900 text-xs font-extrabold shrink-0 whitespace-nowrap">
                     {santri.count} Kitab
                   </span>
                 </div>
@@ -288,7 +288,7 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
       </div>
 
       {/* Summary Table for Official Print */}
-      <div className="glass-card p-5 sm:p-6">
+      <div className="glass-card p-4 sm:p-6">
         <h3 className="text-sm font-bold text-stone-900 mb-3">
           Ringkasan Sirkulasi Terakhir ({peminjamanList.slice(0, 10).length} Transaksi Terbaru)
         </h3>

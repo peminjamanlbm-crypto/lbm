@@ -95,7 +95,21 @@
         "maxPinjamBuku": { "type": "number" },
         "dendaPerHari": { "type": "number" },
         "sanksiTazir": { "type": "string", "maxLength": 300 },
-        "formatStruk": { "type": "string", "enum": ["58mm", "80mm"] },
+        "formatStruk": { "type": "string", "enum": ["58mm", "80mm", "a5"] },
+        "formatLabelKitab": {
+          "type": "string",
+          "enum": ["a4-grid", "tj-103", "thermal-50x30", "thermal-40x30", "thermal-60x40", "thermal-58mm"]
+        },
+        "sortKitabField": {
+          "type": "string",
+          "enum": ["kode", "nama", "jilid", "cetakan", "kategori", "stokTersedia", "rak"]
+        },
+        "sortKitabOrder": { "type": "string", "enum": ["asc", "desc"] },
+        "sortSantriField": {
+          "type": "string",
+          "enum": ["nama", "nomor", "kk", "kelas", "kamar"]
+        },
+        "sortSantriOrder": { "type": "string", "enum": ["asc", "desc"] },
         "autoPrintReceipt": { "type": "boolean" },
         "pesanKakiStruk": { "type": "string", "maxLength": 300 },
         "daftarShift": { "type": "array" },

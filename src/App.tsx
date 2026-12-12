@@ -316,11 +316,11 @@ export default function App() {
     <div className="min-h-screen app-emerald-canvas text-stone-900 flex flex-col font-sans">
       {/* Sleek Single-Row Emerald Glass Header */}
       <header className="glass-header text-white sticky top-0 z-40 no-print">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between gap-4 h-16">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between gap-2 sm:gap-4 h-16">
             {/* Zone 1: Minimalist Brand Identity */}
-            <div className="flex items-center gap-3 min-w-0 shrink-0">
-              <div className="w-10 h-10 rounded-xl bg-white/95 border border-white/30 p-0.5 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 lg:flex-initial">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/95 border border-white/30 p-0.5 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
                 <img
                   src={pengaturan.logoUrl || '/logo.png'}
                   alt="Logo Madrasah"
@@ -334,7 +334,7 @@ export default function App() {
                   className="w-full h-full object-contain"
                 />
               </div>
-              <h1 className="text-sm sm:text-base font-bold tracking-tight text-white whitespace-nowrap truncate max-w-[160px] sm:max-w-[210px]">
+              <h1 className="text-xs sm:text-sm md:text-base font-bold tracking-tight text-white whitespace-nowrap truncate max-w-[145px] sm:max-w-[230px] lg:max-w-[220px]">
                 {pengaturan.namaMadrasah}
               </h1>
             </div>
@@ -392,7 +392,7 @@ export default function App() {
                     sound.playBeep();
                     setAccountMenuOpen((prev) => !prev);
                   }}
-                  className={`flex items-center gap-2 h-9 px-3 rounded-xl border text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap ${
+                  className={`flex items-center gap-1.5 sm:gap-2 h-9 px-2.5 sm:px-3 rounded-xl border text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap ${
                     effectiveOffline
                       ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-300/40'
                       : 'bg-white/10 hover:bg-white/18 border-white/15'
@@ -406,7 +406,7 @@ export default function App() {
                   {effectiveOffline ? (
                     <>
                       <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
-                      <CloudOff className="w-3.5 h-3.5 text-amber-200 shrink-0" />
+                      <CloudOff className="w-3.5 h-3.5 text-amber-200 shrink-0 hidden sm:inline" />
                       <span className="text-[11px] font-bold text-amber-100">Offline</span>
                     </>
                   ) : isActivelySyncing ? (
@@ -433,7 +433,7 @@ export default function App() {
                 </button>
 
                 {accountMenuOpen && (
-                  <div className="absolute right-0 mt-2.5 w-72 glass-modal p-3 text-stone-800 space-y-2 z-50 animate-dialog-in">
+                  <div className="absolute right-0 mt-2.5 w-72 max-w-[calc(100vw-1.5rem)] glass-modal p-3 text-stone-800 space-y-2 z-50 animate-dialog-in">
                     {/* User & Role Header */}
                     <div className="px-3 py-2.5 rounded-2xl bg-emerald-50/75 border border-emerald-900/8">
                       <div className="flex items-center justify-between gap-2">
@@ -532,9 +532,9 @@ export default function App() {
           </div>
         </div>
 
-        {/* Mobile Navigation Drawer */}
+        {/* Mobile / Tablet Navigation Drawer */}
         {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-white/10 bg-emerald-950/95 backdrop-blur-xl px-4 pt-3 pb-4 space-y-1.5">
+          <div className="lg:hidden border-t border-white/10 bg-emerald-950/95 backdrop-blur-xl px-3 sm:px-6 pt-3 pb-4 grid grid-cols-2 sm:grid-cols-3 gap-1.5">
             {navItems
               .filter((item) => canAccessTab(currentRole, item.id))
               .map((item) => (
@@ -542,14 +542,14 @@ export default function App() {
                   key={item.id}
                   type="button"
                   onClick={() => handleTabClick(item.id)}
-                  className={`w-full px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition cursor-pointer ${
+                  className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition cursor-pointer ${
                     activeTab === item.id
-                      ? 'bg-white text-emerald-950'
-                      : 'text-emerald-100 hover:bg-white/10'
+                      ? 'bg-white text-emerald-950 shadow-sm'
+                      : 'text-emerald-100 bg-white/5 hover:bg-white/12'
                   }`}
                 >
                   {item.icon}
-                  <span>{item.label}</span>
+                  <span className="truncate">{item.label}</span>
                 </button>
               ))}
           </div>
@@ -558,7 +558,7 @@ export default function App() {
 
       {/* Main Content */}
       <main
-        className={`flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 ${
+        className={`flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-8 ${
           isOverdueModalOpen || isReceiptOpen || selectedCardSantri ? 'no-print' : ''
         }`}
       >
@@ -712,11 +712,13 @@ export default function App() {
 
       {/* Non-intrusive Offline Mode Notice (Auto-hides when back online) */}
       {effectiveOffline && (
-        <div className="fixed bottom-4 left-4 z-40 no-print flex items-center gap-2 rounded-xl bg-amber-950/90 text-amber-50 border border-amber-400/35 px-3.5 py-2 text-xs font-semibold shadow-lg backdrop-blur-md">
-          <WifiOff className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-          <span>Mode Offline — Data aman lokal &amp; otomatis sinkron saat online</span>
+        <div className="fixed bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-auto sm:max-w-md z-40 no-print flex items-center justify-between gap-2 rounded-xl bg-amber-950/92 text-amber-50 border border-amber-400/35 px-3.5 py-2.5 text-xs font-semibold shadow-lg backdrop-blur-md">
+          <div className="flex items-center gap-2 min-w-0">
+            <WifiOff className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span className="leading-snug">Mode Offline — Data aman lokal &amp; otomatis sinkron saat online</span>
+          </div>
           {syncSnapshot.pendingCount > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-emerald-950 text-[10px] font-bold tabular-nums">
+            <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-emerald-950 text-[10px] font-bold tabular-nums shrink-0">
               {syncSnapshot.pendingCount}
             </span>
           )}
@@ -725,12 +727,12 @@ export default function App() {
 
       {/* Quiet Footer */}
       <footer className="mt-auto py-4 border-t border-emerald-900/10 bg-white/40 backdrop-blur-md text-stone-500 text-xs no-print">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
-          <div>
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
+          <div className="text-balance">
             <span className="font-semibold text-stone-700">{pengaturan.namaMadrasah}</span> ·{' '}
             <span>{pengaturan.pesantren}</span>
           </div>
-          <div className="text-stone-400">
+          <div className="text-stone-400 shrink-0">
             {effectiveOffline ? 'Offline Mode · Tersimpan Lokal' : 'Online · Offline-First Ready'} · Thermal POS 58/80mm
           </div>
         </div>
