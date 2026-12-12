@@ -59,6 +59,7 @@ import {
   Lock,
   Cloud,
   RefreshCw,
+  Camera,
 } from 'lucide-react';
 
 interface PengaturanViewProps {
@@ -82,6 +83,8 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
     sortKitabOrder: normalizeSortOrder(pengaturan.sortKitabOrder),
     sortSantriField: normalizeSantriSortField(pengaturan.sortSantriField),
     sortSantriOrder: normalizeSortOrder(pengaturan.sortSantriOrder),
+    tampilkanFotoKartu: pengaturan.tampilkanFotoKartu !== false,
+    tampilkanFotoAplikasi: pengaturan.tampilkanFotoAplikasi !== false,
     pinAdmin: pengaturan.pinAdmin || getAdminPin(),
     pinPengurus: pengaturan.pinPengurus || DEFAULT_PENGURUS_PIN,
   }));
@@ -118,6 +121,8 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
       sortKitabOrder: normalizeSortOrder(pengaturan.sortKitabOrder),
       sortSantriField: normalizeSantriSortField(pengaturan.sortSantriField),
       sortSantriOrder: normalizeSortOrder(pengaturan.sortSantriOrder),
+      tampilkanFotoKartu: pengaturan.tampilkanFotoKartu !== false,
+      tampilkanFotoAplikasi: pengaturan.tampilkanFotoAplikasi !== false,
       pinAdmin: pengaturan.pinAdmin || getAdminPin(),
       pinPengurus: pengaturan.pinPengurus || DEFAULT_PENGURUS_PIN,
     });
@@ -312,6 +317,8 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
       sortKitabOrder: normalizeSortOrder(formData.sortKitabOrder),
       sortSantriField: normalizeSantriSortField(formData.sortSantriField),
       sortSantriOrder: normalizeSortOrder(formData.sortSantriOrder),
+      tampilkanFotoKartu: formData.tampilkanFotoKartu !== false,
+      tampilkanFotoAplikasi: formData.tampilkanFotoAplikasi !== false,
       pinAdmin,
       pinPengurus,
     };
@@ -792,14 +799,14 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
           <div className="p-3.5 rounded-xl bg-emerald-50/50 border border-emerald-200 grid grid-cols-1 sm:grid-cols-4 gap-2.5">
             <input
               type="text"
-              placeholder="Nama Petugas (misal: Ust. Hasan)"
+              placeholder="Nama Petugas (misal: Ustadzah Aisyah)"
               value={newKasirNama}
               onChange={(e) => setNewKasirNama(e.target.value)}
               className="px-3 py-2 text-xs border border-stone-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
             />
             <input
               type="text"
-              placeholder="Username (misal: hasan)"
+              placeholder="Username (misal: aisyah)"
               value={newKasirUsername}
               onChange={(e) => setNewKasirUsername(e.target.value)}
               className="px-3 py-2 text-xs border border-stone-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
@@ -981,7 +988,7 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
                   type="text"
                   value={formData.pesanKakiStruk || ''}
                   onChange={(e) => handleChange('pesanKakiStruk', e.target.value)}
-                  placeholder="Contoh: Semoga Berkah Ilmu & Manfaat. Harap menjaga kitab dengan adab santri."
+                  placeholder="Contoh: Semoga Berkah Ilmu & Manfaat. Harap menjaga kitab dengan adab santriwati."
                   className="w-full px-3.5 py-2 text-xs border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-stone-50"
                 />
               </div>
@@ -1043,16 +1050,16 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
           </div>
         </div>
 
-        {/* Section 6: Urutan Default Data Kitab & Santri */}
-        <div className="glass-card p-4 sm:p-6 space-y-4">
+        {/* Section 6: Urutan Default Data & Tampilan Foto Santriwati */}
+        <div className="glass-card p-4 sm:p-6 space-y-5">
           <div className="flex items-start sm:items-center gap-2.5 pb-3 border-b border-stone-100">
             <ArrowUpDown className="w-5 h-5 text-emerald-800 shrink-0 mt-0.5 sm:mt-0" />
             <div>
               <h3 className="text-sm font-bold text-stone-900">
-                6. Urutan Default Data Kitab &amp; Santri (Pengaturan Admin)
+                6. Urutan Default Data &amp; Tampilan Foto Santriwati (Pengaturan Admin)
               </h3>
               <p className="text-[11px] text-stone-500 mt-0.5">
-                Tentukan urutan awal saat membuka Database Kitab, Database Santri, pencarian Kasir, dan ekspor Excel.
+                Tentukan urutan awal Database Kitab &amp; Santriwati serta pengaturan tampil atau tidaknya foto santriwati di Kartu Anggota dan di dalam Aplikasi.
               </p>
             </div>
           </div>
@@ -1099,10 +1106,10 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
               </div>
             </div>
 
-            {/* Urutan Default Santri */}
+            {/* Urutan Default Santriwati */}
             <div className="rounded-xl border border-emerald-900/15 bg-emerald-50/40 p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-stone-900">Urutan Default Database Santri</span>
+                <span className="text-xs font-bold text-stone-900">Urutan Default Database Santriwati</span>
                 <span className="text-[10px] font-mono font-bold text-emerald-800 bg-white px-2 py-0.5 rounded border border-emerald-200">
                   {SANTRI_SORT_OPTIONS.find((o) => o.value === normalizeSantriSortField(formData.sortSantriField))?.label}
                 </span>
@@ -1138,6 +1145,73 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
                   </select>
                 </div>
               </div>
+            </div>
+          </div>
+
+          {/* Tampilan Foto Santriwati (Kartu & Aplikasi) */}
+          <div className="pt-4 border-t border-stone-100 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Camera className="w-4 h-4 text-emerald-800" />
+                <span className="text-xs font-bold text-stone-900">
+                  Tampilan Foto Santriwati (Otomatis Placeholder Berhijab Jika Foto Kosong)
+                </span>
+              </div>
+              <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-lg border border-emerald-200">
+                Pondok Putri
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <label
+                htmlFor="toggle-foto-kartu"
+                className={`p-3.5 rounded-xl border-2 cursor-pointer transition flex items-start gap-3 ${
+                  formData.tampilkanFotoKartu !== false
+                    ? 'border-emerald-700 bg-emerald-50/70'
+                    : 'border-stone-200 bg-stone-50/70 hover:border-stone-300'
+                }`}
+              >
+                <input
+                  id="toggle-foto-kartu"
+                  type="checkbox"
+                  checked={formData.tampilkanFotoKartu !== false}
+                  onChange={(e) => handleChange('tampilkanFotoKartu', e.target.checked)}
+                  className="mt-0.5 w-4 h-4 rounded accent-emerald-800 cursor-pointer shrink-0"
+                />
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-stone-900">
+                    Tampilkan Foto di Kartu Anggota Santriwati
+                  </div>
+                  <p className="text-[11px] text-stone-600 mt-0.5 leading-snug">
+                    Menampilkan pas foto (atau placeholder santriwati berhijab jika kosong) pada pratinjau dan hasil cetak Kartu QR Anggota.
+                  </p>
+                </div>
+              </label>
+
+              <label
+                htmlFor="toggle-foto-aplikasi"
+                className={`p-3.5 rounded-xl border-2 cursor-pointer transition flex items-start gap-3 ${
+                  formData.tampilkanFotoAplikasi !== false
+                    ? 'border-emerald-700 bg-emerald-50/70'
+                    : 'border-stone-200 bg-stone-50/70 hover:border-stone-300'
+                }`}
+              >
+                <input
+                  id="toggle-foto-aplikasi"
+                  type="checkbox"
+                  checked={formData.tampilkanFotoAplikasi !== false}
+                  onChange={(e) => handleChange('tampilkanFotoAplikasi', e.target.checked)}
+                  className="mt-0.5 w-4 h-4 rounded accent-emerald-800 cursor-pointer shrink-0"
+                />
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-stone-900">
+                    Tampilkan Foto di Dalam Aplikasi (Database &amp; Kasir)
+                  </div>
+                  <p className="text-[11px] text-stone-600 mt-0.5 leading-snug">
+                    Menampilkan avatar foto/placeholder santriwati pada daftar Database Santriwati, pencarian Kasir, dan kartu identitas kasir.
+                  </p>
+                </div>
+              </label>
             </div>
           </div>
         </div>
@@ -1214,7 +1288,7 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
                 className="w-full px-3.5 py-2 text-sm font-mono font-bold tracking-widest border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white text-stone-900"
               />
               <p className="text-[10px] text-stone-500 leading-snug">
-                Wajib diisi saat Pengurus / Asatidz masuk ke Mode Pantau di halaman login. Bagikan hanya kepada pengurus asrama yang berwenang.
+                Wajib diisi saat Pengurus / Asatidzah masuk ke Mode Pantau di halaman login. Bagikan hanya kepada pengurus asrama yang berwenang.
               </p>
             </div>
           </div>

@@ -4,7 +4,8 @@ export interface Santri {
   kk: string; // Nomor KK / QR Code
   nama: string;
   kelas: string; // e.g. 1 Tsanawiyah, 2 Aliyah, Alfiyah
-  kamar: string; // e.g. Darussalam D-07, Al-Mahrusiyah B-04
+  kamar: string; // e.g. Az-Zahra D-07, Khadijah B-04
+  foto?: string; // Opsional: foto santriwati (data URL / URL); kosong -> placeholder
   status: 'aktif' | 'nonaktif';
   tglDaftar: string;
 }
@@ -106,6 +107,8 @@ export interface PengaturanMadrasah {
   sortKitabOrder?: SortOrder;
   sortSantriField?: SantriSortField;
   sortSantriOrder?: SortOrder;
+  tampilkanFotoKartu?: boolean;
+  tampilkanFotoAplikasi?: boolean;
   autoPrintReceipt: boolean;
   pesanKakiStruk?: string;
   daftarShift?: ShiftKasir[];

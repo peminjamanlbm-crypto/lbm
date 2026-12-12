@@ -153,6 +153,9 @@ function sanitizeSantri(s: Santri, ownerUid: string): Record<string, unknown> {
   if (typeof s.nomor === 'number' && Number.isFinite(s.nomor) && s.nomor >= 0) {
     out.nomor = s.nomor;
   }
+  if (typeof s.foto === 'string' && s.foto.trim().length > 0 && s.foto.length <= 150000) {
+    out.foto = s.foto.trim();
+  }
   return out;
 }
 
@@ -243,6 +246,8 @@ function sanitizePengaturan(cfg: PengaturanMadrasah, ownerUid: string): Record<s
   out.sortKitabOrder = normalizeSortOrder(cfg.sortKitabOrder);
   out.sortSantriField = normalizeSantriSortField(cfg.sortSantriField);
   out.sortSantriOrder = normalizeSortOrder(cfg.sortSantriOrder);
+  out.tampilkanFotoKartu = cfg.tampilkanFotoKartu !== false;
+  out.tampilkanFotoAplikasi = cfg.tampilkanFotoAplikasi !== false;
   if (typeof cfg.autoPrintReceipt === 'boolean') out.autoPrintReceipt = cfg.autoPrintReceipt;
   if (cfg.pesanKakiStruk) out.pesanKakiStruk = safeStr(cfg.pesanKakiStruk, 300);
   if (Array.isArray(cfg.daftarShift)) out.daftarShift = cfg.daftarShift.slice(0, 30);

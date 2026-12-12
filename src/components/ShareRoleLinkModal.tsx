@@ -79,7 +79,7 @@ export const ShareRoleLinkModal: React.FC<ShareRoleLinkModalProps> = ({ isOpen, 
       );
     } else {
       text = encodeURIComponent(
-        `*Assalamu'alaikum Wr. Wb.*\n\nBerikut tautan *Pemantau Laporan Maktabah untuk Pengurus & Asatidz*:\n🔗 ${url}\n\n*Fitur Pemantauan:*\n1. Buka di HP Android/iPhone pengurus pondok.\n2. Cek santri yang terlambat mengembalikan kitab & sanksi ta'zir.\n3. Lihat ketersediaan stok kitab dan laporan grafik realtime.\n4. Mode aman (Hanya Baca / Read-Only).\n\n_LBM MHMTQ_`
+        `*Assalamu'alaikum Wr. Wb.*\n\nBerikut tautan *Pemantau Laporan Maktabah untuk Pengurus & Asatidzah*:\n🔗 ${url}\n\n*Fitur Pemantauan:*\n1. Buka di HP Android/iPhone pengurus pondok.\n2. Cek santriwati yang terlambat mengembalikan kitab & sanksi ta'zir.\n3. Lihat ketersediaan stok kitab dan laporan grafik realtime.\n4. Mode aman (Hanya Baca / Read-Only).\n\n_LBM MHMTQ_`
       );
     }
     window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
@@ -244,7 +244,7 @@ export const ShareRoleLinkModal: React.FC<ShareRoleLinkModalProps> = ({ isOpen, 
                     </span>
                   </div>
                   <p className="text-xs text-stone-500 mt-0.5">
-                    Untuk dibagikan ke HP Pengurus Pondok, Asatidz, Kamtib: Rekapitulasi peminjaman, santri telat, mading peringatan, stok kitab. Mode Hanya-Baca (Read-Only).
+                    Untuk dibagikan ke HP Pengurus Pondok, Asatidzah, Kamtib: Rekapitulasi peminjaman, santriwati telat, mading peringatan, stok kitab. Mode Hanya-Baca (Read-Only).
                   </p>
                 </div>
               </div>

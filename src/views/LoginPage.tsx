@@ -48,11 +48,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     pengaturan.daftarKasir && pengaturan.daftarKasir.length > 0
       ? pengaturan.daftarKasir
       : [
-          { id: 'usr-1', nama: 'Ust. Ahmad Zarkasyi', username: 'kasir1', pin: '1234', role: 'petugas' },
-          { id: 'usr-2', nama: 'Ust. Muhammad Mansyur', username: 'kasir2', pin: '1234', role: 'petugas' },
-          { id: 'usr-3', nama: 'Ust. M. Syukron', username: 'kasir3', pin: '1234', role: 'petugas' },
-          { id: 'usr-4', nama: 'Ust. Zainul Arifin', username: 'kasir4', pin: '1234', role: 'petugas' },
-          { id: 'usr-5', nama: 'Ust. Abdullah', username: 'kasir5', pin: '1234', role: 'petugas' },
+          { id: 'usr-1', nama: 'Ustadzah Siti Aminah', username: 'kasir1', pin: '1234', role: 'petugas' },
+          { id: 'usr-2', nama: 'Ustadzah Fatimah Az-Zahra', username: 'kasir2', pin: '1234', role: 'petugas' },
+          { id: 'usr-3', nama: 'Ustadzah Khadijah', username: 'kasir3', pin: '1234', role: 'petugas' },
+          { id: 'usr-4', nama: 'Ustadzah Aisyah', username: 'kasir4', pin: '1234', role: 'petugas' },
+          { id: 'usr-5', nama: 'Ustadzah Maryam', username: 'kasir5', pin: '1234', role: 'petugas' },
         ];
 
   const defaultShifts: ShiftKasir[] =
@@ -159,7 +159,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     const session: ActiveSession = {
       role: 'pemantau',
       userName: finalName,
-      shiftName: 'Mode Pantau Asatidz & Asrama',
+      shiftName: 'Mode Pantau Asatidzah & Asrama Putri',
       loginTime: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
     };
 
@@ -427,7 +427,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       type="text"
                       value={customPengurusNama}
                       onChange={(e) => setCustomPengurusNama(e.target.value)}
-                      placeholder="Contoh: Ust. Nuruddin / Kamar D-07..."
+                      placeholder="Contoh: Ustadzah Aminah / Kamar Az-Zahra D-07..."
                       className="w-full px-3.5 py-2.5 text-xs font-semibold glass-input text-stone-900"
                       autoFocus
                     />
@@ -438,9 +438,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       className="w-full px-3.5 py-2.5 text-xs font-semibold glass-input text-stone-900 cursor-pointer"
                     >
                       <option value="Bagian Keamanan Pondok (Kamtib)">Bagian Keamanan Pondok (Kamtib)</option>
-                      <option value="Pengurus Asrama Santri">Pengurus Asrama Santri</option>
-                      <option value="Dewan Asatidz Madrasah">Dewan Asatidz Madrasah</option>
-                      <option value="Lurah Pondok Pesantren">Lurah Pondok Pesantren</option>
+                      <option value="Pengurus Asrama Putri">Pengurus Asrama Putri</option>
+                      <option value="Dewan Asatidzah Madrasah">Dewan Asatidzah Madrasah</option>
+                      <option value="Lurah Pondok Pesantren Putri">Lurah Pondok Pesantren Putri</option>
                       <option value="Pembina Perpustakaan">Pembina Perpustakaan</option>
                     </select>
                   )}

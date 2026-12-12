@@ -302,6 +302,8 @@ export const getPengaturan = (): PengaturanMadrasah => {
         sortKitabOrder: normalizeSortOrder(parsed.sortKitabOrder),
         sortSantriField: normalizeSantriSortField(parsed.sortSantriField),
         sortSantriOrder: normalizeSortOrder(parsed.sortSantriOrder),
+        tampilkanFotoKartu: parsed.tampilkanFotoKartu !== false,
+        tampilkanFotoAplikasi: parsed.tampilkanFotoAplikasi !== false,
         logoUrl: parsed.logoUrl || DEFAULT_PENGATURAN.logoUrl,
         daftarShift: parsed.daftarShift && parsed.daftarShift.length > 0 ? parsed.daftarShift : DEFAULT_PENGATURAN.daftarShift,
         daftarKasir: parsed.daftarKasir && parsed.daftarKasir.length > 0 ? parsed.daftarKasir : DEFAULT_PENGATURAN.daftarKasir,
@@ -926,16 +928,16 @@ export const downloadSantriTemplate = () => {
     {
       Nomor: 1,
       'Nomor KK': '1603022501020005',
-      'Nama Santri': 'BERLIAN GALIH ANGGARA',
+      'Nama Santri': 'AISYAH PUTRI RAMADHANI',
       Kelas: '3 Tsanawiyah',
-      Kamar: 'Darussalam D-07',
+      Kamar: 'Az-Zahra D-07',
     },
     {
       Nomor: 2,
       'Nomor KK': '3506121405010002',
-      'Nama Santri': 'MUHAMMAD ILHAM FAHMI',
+      'Nama Santri': 'FATIMAH AZ-ZAHRA',
       Kelas: '2 Aliyah',
-      Kamar: 'Al-Mahrusiyah B-12',
+      Kamar: 'Khadijah B-12',
     },
   ];
   const ws = XLSX.utils.json_to_sheet(template);

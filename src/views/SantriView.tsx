@@ -3,6 +3,7 @@ import { PengaturanMadrasah, Santri, SantriSortField, SortOrder, UserRole } from
 import { saveSantriList, exportSantriToExcel, downloadSantriTemplate } from '../lib/storage';
 import { askConfirm, showAlert } from '../lib/dialogs';
 import { Pagination } from '../components/Pagination';
+import { SantriAvatar } from '../components/SantriAvatar';
 import { sound } from '../lib/audio';
 import {
   getDefaultSantriSort,
@@ -22,6 +23,7 @@ import {
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
+  Camera,
   X,
 } from 'lucide-react';
 
@@ -64,12 +66,15 @@ export const SantriView: React.FC<SantriViewProps> = ({
   const tableTopRef = useRef<HTMLDivElement>(null);
   const deferredSearchQuery = useDeferredValue(searchQuery);
 
-  // Form State (Tanpa Foto & Tanpa HP)
+  // Form State (Dengan Foto Opsional & Tanpa HP)
   const [formNomor, setFormNomor] = useState<number>(1);
   const [formKK, setFormKK] = useState('');
   const [formNama, setFormNama] = useState('');
   const [formKelas, setFormKelas] = useState('1 Tsanawiyah (MHM)');
-  const [formKamar, setFormKamar] = useState('Darussalam D-01');
+  const [formKamar, setFormKamar] = useState('Az-Zahra D-01');
+  const [formFoto, setFormFoto] = useState<string>('');
+
+  const showFotoAplikasi = pengaturan.tampilkanFotoAplikasi !== false;
 
   const handleSort = (field: SantriSortField) => {
     if (sortField === field) {
@@ -86,7 +91,8 @@ export const SantriView: React.FC<SantriViewProps> = ({
     setFormKK('');
     setFormNama('');
     setFormKelas('1 Tsanawiyah (MHM)');
-    setFormKamar('Darussalam D-01');
+    setFormKamar('Az-Zahra D-01');
+    setFormFoto('');
     setIsAddModalOpen(true);
   };
 
@@ -97,7 +103,60 @@ export const SantriView: React.FC<SantriViewProps> = ({
     setFormNama(santri.nama);
     setFormKelas(santri.kelas);
     setFormKamar(santri.kamar);
+    setFormFoto(santri.foto || '');
     setIsAddModalOpen(true);
+  };
+
+  const handleSantriFotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      showAlert('File foto harus berupa gambar (JPG, PNG, WebP).', {
+        title: 'Format Tidak Didukung',
+        variant: 'warning',
+      });
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const maxDim = 280;
+        let width = img.width;
+        let height = img.height;
+
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+        if (dataUrl.length > 145000) {
+          setFormFoto(canvas.toDataURL('image/jpeg', 0.6));
+        } else {
+          setFormFoto(dataUrl);
+        }
+        sound.playBeep();
+      };
+      img.src = String(event.target?.result || '');
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   const handleSaveSantri = (e: React.FormEvent) => {
@@ -121,6 +180,7 @@ export const SantriView: React.FC<SantriViewProps> = ({
               nama: formNama.trim().toUpperCase(),
               kelas: formKelas.trim(),
               kamar: formKamar.trim(),
+              foto: formFoto.trim() || undefined,
             }
           : s
       );
@@ -135,6 +195,7 @@ export const SantriView: React.FC<SantriViewProps> = ({
         nama: formNama.trim().toUpperCase(),
         kelas: formKelas.trim(),
         kamar: formKamar.trim(),
+        foto: formFoto.trim() || undefined,
         status: 'aktif',
         tglDaftar: new Date().toISOString().split('T')[0],
       };
@@ -216,10 +277,10 @@ export const SantriView: React.FC<SantriViewProps> = ({
       <div className="glass-card p-4 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-base font-bold text-stone-900 tabular-nums">
-            Database Santri <span className="text-emerald-700 font-semibold">· {santriList.length} Santri</span>
+            Database Santriwati <span className="text-emerald-700 font-semibold">· {santriList.length} Santriwati</span>
           </h2>
           <p className="text-xs text-stone-500 mt-0.5">
-            Nomor urut, nama, kelas, kamar, dan nomor KK (berbasis QR Code kartu).
+            Nomor urut, foto opsional, nama santriwati, kelas, kamar, dan nomor KK (berbasis QR Code kartu).
           </p>
         </div>
 
@@ -257,7 +318,7 @@ export const SantriView: React.FC<SantriViewProps> = ({
               className="col-span-2 sm:col-span-1 min-h-[40px] px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95 cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
-              <span>Tambah Santri</span>
+              <span>Tambah Santriwati</span>
             </button>
           )}
         </div>
@@ -321,8 +382,16 @@ export const SantriView: React.FC<SantriViewProps> = ({
               const globalIndex = pageStartIndex + idx;
               return (
                 <div key={santri.id} className="p-4 space-y-2.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
+                  <div className="flex items-start gap-3">
+                    {showFotoAplikasi && (
+                      <SantriAvatar
+                        foto={santri.foto}
+                        nama={santri.nama}
+                        className="w-11 h-13 shrink-0"
+                        variant="portrait"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-[11px] font-bold text-stone-500 tabular-nums">
                           #{santri.nomor || globalIndex + 1}
@@ -396,7 +465,7 @@ export const SantriView: React.FC<SantriViewProps> = ({
                   className="py-3.5 px-4 cursor-pointer hover:bg-stone-100 transition group"
                 >
                   <div className="flex items-center gap-1.5">
-                    <span>Nama Santri</span>
+                    <span>Nama Santriwati</span>
                     {renderSortIndicator('nama')}
                   </div>
                 </th>
@@ -441,7 +510,7 @@ export const SantriView: React.FC<SantriViewProps> = ({
               {processedSantri.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-stone-400">
-                    Tidak ditemukan santri yang sesuai pencarian.
+                    Tidak ditemukan santriwati yang sesuai pencarian.
                   </td>
                 </tr>
               ) : (
@@ -456,10 +525,20 @@ export const SantriView: React.FC<SantriViewProps> = ({
                       </span>
                     </td>
 
-                    {/* Nama Santri (Tanpa Foto) */}
+                    {/* Nama Santriwati (Dengan Foto/Placeholder bila diaktifkan Admin) */}
                     <td className="py-3.5 px-4">
-                      <div className="font-extrabold text-stone-900 text-xs tracking-tight">
-                        {santri.nama}
+                      <div className="flex items-center gap-2.5">
+                        {showFotoAplikasi && (
+                          <SantriAvatar
+                            foto={santri.foto}
+                            nama={santri.nama}
+                            className="w-8 h-9 shrink-0"
+                            variant="portrait"
+                          />
+                        )}
+                        <div className="font-extrabold text-stone-900 text-xs tracking-tight">
+                          {santri.nama}
+                        </div>
                       </div>
                     </td>
 
@@ -538,7 +617,7 @@ export const SantriView: React.FC<SantriViewProps> = ({
           <div className="w-full max-w-lg glass-modal overflow-hidden flex flex-col">
             <div className="flex items-center justify-between px-6 py-4 border-b border-emerald-900/10 bg-emerald-950/[0.03]">
               <h3 className="text-base font-bold text-stone-900">
-                {editingSantri ? 'Edit Data Santri' : 'Tambah Santri Baru'}
+                {editingSantri ? 'Edit Data Santriwati' : 'Tambah Santriwati Baru'}
               </h3>
               <button
                 onClick={() => setIsAddModalOpen(false)}
@@ -548,7 +627,54 @@ export const SantriView: React.FC<SantriViewProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleSaveSantri} className="p-4 sm:p-6 space-y-4">
+            <form onSubmit={handleSaveSantri} className="p-4 sm:p-6 space-y-4 overflow-y-auto max-h-[82vh]">
+              {/* Foto Santriwati Opsional + Placeholder Preview */}
+              <div className="p-3.5 rounded-xl bg-emerald-50/50 border border-emerald-200/80 flex items-center gap-3.5">
+                <SantriAvatar
+                  foto={formFoto}
+                  nama={formNama || 'Santriwati'}
+                  className="w-14 h-17 shrink-0"
+                  variant="portrait"
+                />
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  <div className="text-xs font-bold text-stone-900 flex items-center gap-1.5">
+                    <Camera className="w-3.5 h-3.5 text-emerald-700" />
+                    <span>Foto Santriwati (Opsional)</span>
+                  </div>
+                  <p className="text-[11px] text-stone-500 leading-snug">
+                    {formFoto
+                      ? 'Foto santriwati terpasang. Dapat diganti atau dihapus kapan saja.'
+                      : 'Jika foto dikosongkan, sistem otomatis memakai placeholder santriwati berhijab.'}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    <label
+                      htmlFor="santri-foto-input"
+                      className="px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
+                    >
+                      <Upload className="w-3 h-3" />
+                      <span>{formFoto ? 'Ganti Foto' : 'Unggah Foto'}</span>
+                    </label>
+                    <input
+                      id="santri-foto-input"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={handleSantriFotoUpload}
+                      className="hidden"
+                    />
+                    {formFoto && (
+                      <button
+                        type="button"
+                        onClick={() => setFormFoto('')}
+                        className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-red-50 text-red-700 border border-red-200 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Pakai Placeholder</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-1">
                   <label className="block text-xs font-bold text-stone-700 mb-1">Nomor Urut</label>
@@ -576,13 +702,13 @@ export const SantriView: React.FC<SantriViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1">Nama Lengkap Santri *</label>
+                <label className="block text-xs font-bold text-stone-700 mb-1">Nama Lengkap Santriwati *</label>
                 <input
                   type="text"
                   required
                   value={formNama}
                   onChange={(e) => setFormNama(e.target.value)}
-                  placeholder="Contoh: BERLIAN GALIH ANGGARA"
+                  placeholder="Contoh: AISYAH PUTRI RAMADHANI"
                   className="w-full px-3.5 py-2 text-xs uppercase border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-stone-50 font-semibold"
                 />
               </div>
@@ -600,12 +726,12 @@ export const SantriView: React.FC<SantriViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-stone-700 mb-1">Kamar Asrama</label>
+                  <label className="block text-xs font-bold text-stone-700 mb-1">Kamar Asrama Putri</label>
                   <input
                     type="text"
                     value={formKamar}
                     onChange={(e) => setFormKamar(e.target.value)}
-                    placeholder="Contoh: Darussalam D-07"
+                    placeholder="Contoh: Az-Zahra D-07"
                     className="w-full px-3.5 py-2 text-xs border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-stone-50"
                   />
                 </div>
@@ -623,7 +749,7 @@ export const SantriView: React.FC<SantriViewProps> = ({
                   type="submit"
                   className="px-6 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold shadow-md transition active:scale-95 cursor-pointer"
                 >
-                  Simpan Data Santri
+                  Simpan Data Santriwati
                 </button>
               </div>
             </form>

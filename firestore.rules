@@ -55,13 +55,14 @@ service cloud.firestore {
 
     function isValidSantri(data, santriId) {
       return data.keys().hasAll(['id', 'kk', 'nama', 'kelas', 'kamar', 'status', 'tglDaftar'])
-        && data.keys().hasOnly(['id', 'nomor', 'kk', 'nama', 'kelas', 'kamar', 'status', 'tglDaftar', 'ownerUid'])
+        && data.keys().hasOnly(['id', 'nomor', 'kk', 'nama', 'kelas', 'kamar', 'foto', 'status', 'tglDaftar', 'ownerUid'])
         && data.id == santriId
         && (!('nomor' in data) || (data.nomor is number && data.nomor >= 0 && data.nomor <= 1000000))
         && data.kk is string && data.kk.size() >= 1 && data.kk.size() <= 64
         && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 160
         && data.kelas is string && data.kelas.size() >= 1 && data.kelas.size() <= 80
         && data.kamar is string && data.kamar.size() >= 1 && data.kamar.size() <= 80
+        && (!('foto' in data) || (data.foto is string && data.foto.size() <= 150000))
         && data.status in ['aktif', 'nonaktif']
         && data.tglDaftar is string && data.tglDaftar.size() >= 1 && data.tglDaftar.size() <= 32
         && (!('ownerUid' in data) || (data.ownerUid is string && data.ownerUid.size() <= 128));
@@ -118,6 +119,7 @@ service cloud.firestore {
           'namaPetugas', 'lamaPinjamHari', 'maxPinjamBuku', 'dendaPerHari', 'sanksiTazir',
           'formatStruk', 'receiptPaperSize', 'formatLabelKitab',
           'sortKitabField', 'sortKitabOrder', 'sortSantriField', 'sortSantriOrder',
+          'tampilkanFotoKartu', 'tampilkanFotoAplikasi',
           'autoPrintReceipt', 'pesanKakiStruk',
           'daftarShift', 'daftarKasir', 'pinAdmin', 'pinPengurus', 'ownerUid'
         ])
@@ -140,6 +142,8 @@ service cloud.firestore {
         && (!('sortKitabOrder' in data) || data.sortKitabOrder in ['asc', 'desc'])
         && (!('sortSantriField' in data) || data.sortSantriField in ['nama', 'nomor', 'kk', 'kelas', 'kamar'])
         && (!('sortSantriOrder' in data) || data.sortSantriOrder in ['asc', 'desc'])
+        && (!('tampilkanFotoKartu' in data) || data.tampilkanFotoKartu is bool)
+        && (!('tampilkanFotoAplikasi' in data) || data.tampilkanFotoAplikasi is bool)
         && (!('autoPrintReceipt' in data) || data.autoPrintReceipt is bool)
         && (!('pesanKakiStruk' in data) || (data.pesanKakiStruk is string && data.pesanKakiStruk.size() <= 300))
         && (!('daftarShift' in data) || (data.daftarShift is list && data.daftarShift.size() <= 30 && (data.daftarShift.size() == 0 || data.daftarShift[0] is map)))
@@ -192,7 +196,7 @@ service cloud.firestore {
         allow update: if isValidId(workspaceId) && isValidId(santriId)
           && isValidSantri(incoming(), santriId)
           && hasWorkspaceAccess(workspaceId)
-          && incoming().diff(existing()).affectedKeys().hasOnly(['nomor', 'kk', 'nama', 'kelas', 'kamar', 'status', 'tglDaftar', 'ownerUid']);
+          && incoming().diff(existing()).affectedKeys().hasOnly(['nomor', 'kk', 'nama', 'kelas', 'kamar', 'foto', 'status', 'tglDaftar', 'ownerUid']);
         allow delete: if isValidId(workspaceId) && isValidId(santriId) && hasWorkspaceAccess(workspaceId);
       }
 
@@ -240,6 +244,7 @@ service cloud.firestore {
             'namaPetugas', 'lamaPinjamHari', 'maxPinjamBuku', 'dendaPerHari', 'sanksiTazir',
             'formatStruk', 'receiptPaperSize', 'formatLabelKitab',
             'sortKitabField', 'sortKitabOrder', 'sortSantriField', 'sortSantriOrder',
+            'tampilkanFotoKartu', 'tampilkanFotoAplikasi',
             'autoPrintReceipt', 'pesanKakiStruk',
             'daftarShift', 'daftarKasir', 'pinAdmin', 'pinPengurus', 'ownerUid'
           ]);

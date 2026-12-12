@@ -75,9 +75,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({
         // Flexible key matching for diverse column names
         const nomor = Number(row['Nomor'] || row['No'] || row['no'] || (idx + 1));
         const kk = String(row['Nomor KK'] || row['KK'] || row['No KK'] || row['No. KK'] || row['kk'] || Date.now() + idx).trim();
-        const nama = String(row['Nama Santri'] || row['Nama'] || row['nama'] || `Santri Baru ${idx + 1}`).trim();
+        const nama = String(row['Nama Santriwati'] || row['Nama Santri'] || row['Nama'] || row['nama'] || `Santriwati Baru ${idx + 1}`).trim();
         const kelas = String(row['Kelas'] || row['kelas'] || '1 Tsanawiyah').trim();
-        const kamar = String(row['Kamar'] || row['kamar'] || 'Darussalam').trim();
+        const kamar = String(row['Kamar'] || row['kamar'] || 'Az-Zahra').trim();
 
         return {
           id: `s-${Date.now()}-${idx}`,

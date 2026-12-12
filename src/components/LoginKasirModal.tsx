@@ -31,8 +31,8 @@ export const LoginKasirModal: React.FC<LoginKasirModalProps> = ({
   const cashiers: UserKasir[] = pengaturan.daftarKasir && pengaturan.daftarKasir.length > 0
     ? pengaturan.daftarKasir
     : [
-        { id: 'usr-1', nama: pengaturan.namaPetugas || 'Ust. Ahmad Zarkasyi', username: 'kasir1', pin: '1234', role: 'petugas' },
-        { id: 'usr-2', nama: 'Ust. Muhammad Mansyur', username: 'kasir2', pin: '1234', role: 'petugas' },
+        { id: 'usr-1', nama: pengaturan.namaPetugas || 'Ustadzah Siti Aminah', username: 'kasir1', pin: '1234', role: 'petugas' },
+        { id: 'usr-2', nama: 'Ustadzah Fatimah Az-Zahra', username: 'kasir2', pin: '1234', role: 'petugas' },
       ];
 
   const [selectedUserId, setSelectedUserId] = useState<string>(activeSesi?.user.id || cashiers[0]?.id || '');

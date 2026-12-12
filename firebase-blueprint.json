@@ -27,6 +27,7 @@
         "nama": { "type": "string", "minLength": 1, "maxLength": 160 },
         "kelas": { "type": "string", "minLength": 1, "maxLength": 80 },
         "kamar": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "foto": { "type": "string", "maxLength": 150000 },
         "status": { "type": "string", "enum": ["aktif", "nonaktif"] },
         "tglDaftar": { "type": "string", "maxLength": 32 },
         "ownerUid": { "type": "string", "maxLength": 128 }
@@ -110,6 +111,8 @@
           "enum": ["nama", "nomor", "kk", "kelas", "kamar"]
         },
         "sortSantriOrder": { "type": "string", "enum": ["asc", "desc"] },
+        "tampilkanFotoKartu": { "type": "boolean" },
+        "tampilkanFotoAplikasi": { "type": "boolean" },
         "autoPrintReceipt": { "type": "boolean" },
         "pesanKakiStruk": { "type": "string", "maxLength": 300 },
         "daftarShift": { "type": "array" },

@@ -9,6 +9,7 @@ import {
   sortKitabList,
   sortSantriList,
 } from '../lib/sorting';
+import { SantriAvatar } from '../components/SantriAvatar';
 import confetti from 'canvas-confetti';
 import {
   QrCode,
@@ -87,6 +88,7 @@ export const KasirView: React.FC<KasirViewProps> = ({
   const [tglKembali, setTglKembali] = useState(getTodayString);
 
   const todayString = getTodayString();
+  const showFotoAplikasi = pengaturan.tampilkanFotoAplikasi !== false;
 
   // Handle scanned results from scanner modal
   React.useEffect(() => {
@@ -371,10 +373,19 @@ export const KasirView: React.FC<KasirViewProps> = ({
                 <div className="mt-4 p-3.5 sm:p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 relative">
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0">
-                      <div className="w-11 h-13 sm:w-12 sm:h-14 rounded-lg bg-emerald-800 text-white flex flex-col items-center justify-center shadow-xs shrink-0">
-                        <User className="w-5 h-5 mb-0.5" />
-                        <span className="text-[8px] font-bold">SANTRI</span>
-                      </div>
+                      {showFotoAplikasi ? (
+                        <SantriAvatar
+                          foto={selectedSantri.foto}
+                          nama={selectedSantri.nama}
+                          className="w-12 h-14 sm:w-14 sm:h-16 shrink-0"
+                          variant="portrait"
+                        />
+                      ) : (
+                        <div className="w-11 h-13 sm:w-12 sm:h-14 rounded-lg bg-emerald-800 text-white flex flex-col items-center justify-center shadow-xs shrink-0">
+                          <User className="w-5 h-5 mb-0.5" />
+                          <span className="text-[8px] font-bold">SANTRI</span>
+                        </div>
+                      )}
                       <div className="min-w-0 flex-1">
                         <h4 className="text-base font-extrabold text-emerald-950 leading-tight break-words">
                           {selectedSantri.nama}
@@ -450,17 +461,27 @@ export const KasirView: React.FC<KasirViewProps> = ({
                             setSantriSearchQuery('');
                             sound.playBeep();
                           }}
-                          className="p-2.5 hover:bg-emerald-50/60 cursor-pointer flex justify-between items-center transition"
+                          className="p-2.5 hover:bg-emerald-50/60 cursor-pointer flex justify-between items-center gap-2.5 transition"
                         >
-                          <div>
-                            <span className="font-bold text-xs text-stone-800">{s.nama}</span>
-                            <div className="text-[11px] text-stone-500 flex gap-2">
-                              <span>{s.kelas}</span>
-                              <span>•</span>
-                              <span>{s.kamar}</span>
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            {showFotoAplikasi && (
+                              <SantriAvatar
+                                foto={s.foto}
+                                nama={s.nama}
+                                className="w-8 h-9 shrink-0"
+                                variant="portrait"
+                              />
+                            )}
+                            <div className="min-w-0">
+                              <span className="font-bold text-xs text-stone-800 truncate block">{s.nama}</span>
+                              <div className="text-[11px] text-stone-500 flex gap-2">
+                                <span>{s.kelas}</span>
+                                <span>•</span>
+                                <span>{s.kamar}</span>
+                              </div>
                             </div>
                           </div>
-                          <span className="font-mono text-[10px] text-stone-400">{s.kk}</span>
+                          <span className="font-mono text-[10px] text-stone-400 shrink-0">{s.kk}</span>
                         </div>
                       ))}
                     </div>

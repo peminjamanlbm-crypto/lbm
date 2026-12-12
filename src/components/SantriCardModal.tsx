@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Santri, PengaturanMadrasah } from '../types';
-import { Printer, X, ShieldCheck, Download } from 'lucide-react';
+import { Printer, X, ShieldCheck } from 'lucide-react';
+import { SantriAvatar } from './SantriAvatar';
 import { sound } from '../lib/audio';
 
 interface SantriCardModalProps {
@@ -40,6 +41,8 @@ export const SantriCardModal: React.FC<SantriCardModalProps> = ({
 
   if (!isOpen || !santri) return null;
 
+  const showFotoKartu = pengaturan.tampilkanFotoKartu !== false;
+
   const renderCardContent = () => (
     <div
       className="w-full max-w-[480px] min-h-[215px] sm:aspect-[1.586/1] bg-white rounded-2xl shadow-xl border border-stone-300 relative overflow-hidden p-3.5 sm:p-5 flex flex-col justify-between gap-2.5 text-stone-800 select-none mx-auto"
@@ -62,7 +65,7 @@ export const SantriCardModal: React.FC<SantriCardModalProps> = ({
 
           <div className="min-w-0">
             <div className="font-arabic text-emerald-900 text-[11px] sm:text-xs font-bold tracking-wide truncate">
-              مَعْهَدُ لِيَرْبُوْيَا الإِسْلَامِي السَّلَفِي كَدِيْرِي
+              مَعْهَدُ هِدَايَةِ الْمُبْتَدِئَاتِ فِي التَّحْفِيْظِ وَالْقِرَاءَاتِ
             </div>
             <h4 className="text-[11px] sm:text-sm font-black text-emerald-950 tracking-wider uppercase truncate">
               {pengaturan.namaMadrasah}
@@ -84,12 +87,20 @@ export const SantriCardModal: React.FC<SantriCardModalProps> = ({
         </div>
       </div>
 
-      {/* Body: Santri Identity & QR Code */}
-      <div className="flex items-center justify-between gap-3 sm:gap-4 py-1 sm:py-2">
+      {/* Body: Santriwati Photo (Optional), Identity & QR Code */}
+      <div className="flex items-center justify-between gap-2.5 sm:gap-3.5 py-1 sm:py-2">
+        {showFotoKartu && (
+          <SantriAvatar
+            foto={santri.foto}
+            nama={santri.nama}
+            className="w-15 h-19 sm:w-[68px] sm:h-[84px] shrink-0 shadow-xs"
+            variant="portrait"
+          />
+        )}
         <div className="flex-1 min-w-0 space-y-1.5">
           <div>
             <span className="text-[8px] sm:text-[9px] font-semibold text-stone-400 uppercase tracking-wider block">
-              Nama Lengkap Santri
+              Nama Lengkap Santriwati
             </span>
             <div className="text-sm sm:text-base font-black text-stone-900 tracking-tight leading-tight break-words">
               {santri.nama}
@@ -113,7 +124,7 @@ export const SantriCardModal: React.FC<SantriCardModalProps> = ({
 
           <div className="min-w-0">
             <span className="text-[8px] sm:text-[9px] text-stone-400 uppercase block font-semibold">
-              No. KK Santri / Barcode
+              No. KK Santriwati / Barcode
             </span>
             <span className="font-mono font-bold text-emerald-800 text-[11px] sm:text-xs tracking-wider break-all">
               {santri.kk}
@@ -155,7 +166,7 @@ export const SantriCardModal: React.FC<SantriCardModalProps> = ({
               </div>
               <div className="min-w-0">
                 <h3 className="text-sm sm:text-base font-bold text-stone-900 leading-tight">
-                  Kartu Tanda Anggota Santri Berbasis QR Code
+                  Kartu Tanda Anggota Santriwati Berbasis QR Code
                 </h3>
                 <p className="text-xs text-stone-500 truncate">
                   {pengaturan.namaMadrasah} - {pengaturan.pesantren}
@@ -192,7 +203,7 @@ export const SantriCardModal: React.FC<SantriCardModalProps> = ({
                 className="flex-1 sm:flex-initial px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-xs font-bold shadow-md transition flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer whitespace-nowrap"
               >
                 <Printer className="w-4 h-4" />
-                <span>Cetak Kartu Santri</span>
+                <span>Cetak Kartu Santriwati</span>
               </button>
             </div>
           </div>

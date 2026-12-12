@@ -31,7 +31,7 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
   const getRoleLabel = () => {
     if (session.role === 'admin') return 'Administrator (Kepala Maktabah)';
     if (session.role === 'kasir') return `Petugas Kasir (${session.shiftName || 'Meja Sirkulasi'})`;
-    return 'Pengurus / Dewan Asatidz (Mode Pantau)';
+    return 'Pengurus / Dewan Asatidzah (Mode Pantau)';
   };
 
   const getRoleBadgeClass = () => {
