@@ -70,7 +70,7 @@ export const SantriCardModal: React.FC<SantriCardModalProps> = ({
             {pengaturan.namaMadrasah}
           </h4>
           <p className="text-[8px] sm:text-[9px] text-emerald-800 font-medium leading-tight mt-0.5 line-clamp-1">
-            {pengaturan.pesantren} • Telp: {pengaturan.telepon}
+            {pengaturan.pesantren}
           </p>
         </div>
       </div>
@@ -88,7 +88,7 @@ export const SantriCardModal: React.FC<SantriCardModalProps> = ({
         <div className="flex-1 min-w-0 space-y-1.5">
           <div>
             <span className="text-[8px] sm:text-[9px] font-semibold text-stone-400 uppercase tracking-wider block">
-              Nama Lengkap Santriwati
+              Nama Lengkap
             </span>
             <div className="text-sm sm:text-base font-black text-stone-900 tracking-tight leading-tight break-words">
               {santri.nama}
@@ -112,7 +112,7 @@ export const SantriCardModal: React.FC<SantriCardModalProps> = ({
 
           <div className="min-w-0">
             <span className="text-[8px] sm:text-[9px] text-stone-400 uppercase block font-semibold">
-              No. KK Santriwati / Barcode
+              No. KK / Barcode
             </span>
             <span className="font-mono font-bold text-emerald-800 text-[11px] sm:text-xs tracking-wider break-all">
               {santri.kk}
