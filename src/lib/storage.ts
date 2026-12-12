@@ -208,6 +208,7 @@ export const setActiveSession = (session: ActiveSession | null) => {
 export const logoutSession = () => {
   localStorage.removeItem(STORAGE_KEYS.ACTIVE_SESSION);
   localStorage.removeItem(STORAGE_KEYS.KASIR_SESSION);
+  localStorage.removeItem(STORAGE_KEYS.USER_ROLE);
   notifySubscribers();
 };
 
@@ -221,7 +222,7 @@ export const getActiveUserRole = (): UserRole => {
   } catch (e) {
     console.error('Error reading role:', e);
   }
-  return 'admin'; // Default role
+  return 'kasir'; // Default least-privilege role
 };
 
 export const setActiveUserRole = (role: UserRole) => {

@@ -1,5 +1,5 @@
-const APP_CACHE = 'maktabah-shell-v4';
-const ASSET_CACHE = 'maktabah-assets-v4';
+const APP_CACHE = 'maktabah-shell-v5';
+const ASSET_CACHE = 'maktabah-assets-v5';
 
 const PRECACHE_URLS = [
   '/',

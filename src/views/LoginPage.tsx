@@ -41,7 +41,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   activeWorkspaceName = 'Maktabah Utama',
   onOpenSyncModal,
 }) => {
-  const [selectedRole, setSelectedRole] = useState<UserRole>('kasir');
+  const [selectedRole, setSelectedRole] = useState<UserRole>(() => {
+    if (typeof window !== 'undefined') {
+      const paramRole = new URLSearchParams(window.location.search).get('role');
+      if (paramRole === 'kasir' || paramRole === 'pemantau' || paramRole === 'admin') {
+        return paramRole;
+      }
+    }
+    return 'kasir';
+  });
 
   // Kasir Role States
   const defaultCashiers: UserKasir[] =

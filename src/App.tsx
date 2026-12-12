@@ -19,6 +19,7 @@ import {
   getActiveUserRole,
   setActiveUserRole,
   getActiveSession,
+  setActiveSession,
   logoutSession,
 } from './lib/storage';
 import { initializeHybridSync } from './lib/hybridSync';
@@ -80,8 +81,18 @@ const canAccessTab = (role: UserRole, tab: ActiveTab) => ROLE_TABS[role].include
 
 export default function App() {
   const [currentSession, setCurrentSession] = useState<ActiveSession | null>(() => getActiveSession());
-  const [currentRole, setCurrentRole] = useState<UserRole>(() => currentSession?.role || getActiveUserRole());
-  const [activeTab, setActiveTab] = useState<ActiveTab>('kasir');
+  const [currentRole, setCurrentRole] = useState<UserRole>(() => {
+    if (typeof window !== 'undefined') {
+      const paramRole = new URLSearchParams(window.location.search).get('role');
+      if (paramRole === 'kasir' || paramRole === 'pemantau') {
+        return paramRole;
+      }
+    }
+    return currentSession?.role || getActiveUserRole();
+  });
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() =>
+    currentRole === 'pemantau' ? 'laporan' : 'kasir'
+  );
   const [santriList, setSantriList] = useState<Santri[]>([]);
   const [kitabList, setKitabList] = useState<Kitab[]>([]);
   const [peminjamanList, setPeminjamanList] = useState<Peminjaman[]>([]);
@@ -126,20 +137,36 @@ export default function App() {
     try {
       const urlParams = new URLSearchParams(window.location.search);
       const paramRole = urlParams.get('role');
+      const savedSession = getActiveSession();
+
       if (paramRole === 'kasir') {
+        if (savedSession && savedSession.role !== 'kasir') {
+          logoutSession();
+          setCurrentSession(null);
+        }
         setCurrentRole('kasir');
         setActiveUserRole('kasir');
         setActiveTab('kasir');
       } else if (paramRole === 'pemantau') {
+        if (savedSession && savedSession.role !== 'pemantau') {
+          logoutSession();
+          setCurrentSession(null);
+        }
         setCurrentRole('pemantau');
         setActiveUserRole('pemantau');
         setActiveTab('laporan');
       } else if (paramRole === 'admin') {
+        if (savedSession && savedSession.role !== 'admin') {
+          logoutSession();
+          setCurrentSession(null);
+        }
         setCurrentRole('admin');
         setActiveUserRole('admin');
-      } else {
-        setCurrentRole('admin');
-        setActiveUserRole('admin');
+      } else if (savedSession) {
+        // Pertahankan role asli sesi yang tersimpan saat aplikasi ditutup & dibuka kembali
+        setCurrentRole(savedSession.role);
+        setActiveUserRole(savedSession.role);
+        setActiveTab(savedSession.role === 'pemantau' ? 'laporan' : 'kasir');
       }
     } catch (e) {
       console.warn('URL param parse note:', e);
@@ -178,9 +205,11 @@ export default function App() {
     return () => document.removeEventListener('mousedown', handleOutside);
   }, [accountMenuOpen]);
 
+  const effectiveRole: UserRole = currentSession ? currentSession.role : currentRole;
+
   const handleTabClick = (tab: ActiveTab) => {
     sound.playBeep();
-    if (!canAccessTab(currentRole, tab)) return;
+    if (!canAccessTab(effectiveRole, tab)) return;
     setActiveTab(tab);
     setMobileMenuOpen(false);
     setAccountMenuOpen(false);
@@ -195,14 +224,14 @@ export default function App() {
   }, [pengaturan.logoUrl]);
 
   useEffect(() => {
-    if (currentRole !== 'pemantau') return;
+    if (effectiveRole !== 'pemantau') return;
     if (getNotificationPermission() === 'granted') {
       void subscribeToPushNotifications();
     }
-  }, [currentRole]);
+  }, [effectiveRole]);
 
   useEffect(() => {
-    if (currentRole !== 'pemantau') return;
+    if (effectiveRole !== 'pemantau') return;
 
     const handleLoanChange = (event: Event) => {
       const changes = (event as CustomEvent<LoanChange[]>).detail;
@@ -220,18 +249,27 @@ export default function App() {
 
     window.addEventListener('maktabah:loan-change', handleLoanChange);
     return () => window.removeEventListener('maktabah:loan-change', handleLoanChange);
-  }, [currentRole]);
+  }, [effectiveRole]);
 
   useEffect(() => {
-    if (!canAccessTab(currentRole, activeTab)) {
-      setActiveTab(currentRole === 'pemantau' ? 'laporan' : 'kasir');
+    if (!canAccessTab(effectiveRole, activeTab)) {
+      setActiveTab(effectiveRole === 'pemantau' ? 'laporan' : 'kasir');
       setMobileMenuOpen(false);
     }
-  }, [currentRole, activeTab]);
+  }, [effectiveRole, activeTab]);
 
   const handleAdminPinSuccess = () => {
     setCurrentRole('admin');
     setActiveUserRole('admin');
+    if (currentSession) {
+      const upgraded: ActiveSession = {
+        ...currentSession,
+        role: 'admin',
+        shiftName: 'Akses Penuh Administrator',
+      };
+      setCurrentSession(upgraded);
+      setActiveSession(upgraded);
+    }
   };
 
   const handleOpenScanner = (mode: 'santri' | 'kitab') => {
@@ -303,9 +341,9 @@ export default function App() {
   ];
 
   const roleLabel =
-    currentRole === 'admin'
+    effectiveRole === 'admin'
       ? 'Admin'
-      : currentRole === 'kasir'
+      : effectiveRole === 'kasir'
       ? currentSession.shiftName || 'Kasir'
       : 'Pengurus';
 
@@ -342,7 +380,7 @@ export default function App() {
             {/* Zone 2: Clean Frosted Navigation Strip (Desktop) */}
             <nav className="hidden lg:flex items-center gap-1 p-1 rounded-2xl bg-white/8 border border-white/10">
               {navItems
-                .filter((item) => canAccessTab(currentRole, item.id))
+                .filter((item) => canAccessTab(effectiveRole, item.id))
                 .map((item) => {
                   const isActive = activeTab === item.id;
                   return (
@@ -486,9 +524,9 @@ export default function App() {
                     </button>
 
                     {/* Role-specific quick actions */}
-                    {currentRole === 'pemantau' && (
+                    {effectiveRole === 'pemantau' && (
                       <div className="space-y-1.5 px-1">
-                        <NotificationPermissionButton role={currentRole} />
+                        <NotificationPermissionButton role={effectiveRole} />
                         <button
                           type="button"
                           onClick={() => {
@@ -536,7 +574,7 @@ export default function App() {
         {mobileMenuOpen && (
           <div className="lg:hidden border-t border-white/10 bg-emerald-950/95 backdrop-blur-xl px-3 sm:px-6 pt-3 pb-4 grid grid-cols-2 sm:grid-cols-3 gap-1.5">
             {navItems
-              .filter((item) => canAccessTab(currentRole, item.id))
+              .filter((item) => canAccessTab(effectiveRole, item.id))
               .map((item) => (
                 <button
                   key={item.id}
@@ -568,7 +606,7 @@ export default function App() {
             kitabList={kitabList}
             peminjamanList={peminjamanList}
             pengaturan={pengaturan}
-            userRole={currentRole}
+            userRole={effectiveRole}
             onOpenScanner={handleOpenScanner}
             onShowReceipt={handleShowReceipt}
             onShowSantriCard={handleShowSantriCard}
@@ -581,7 +619,7 @@ export default function App() {
           <SirkulasiView
             peminjamanList={peminjamanList}
             pengaturan={pengaturan}
-            userRole={currentRole}
+            userRole={effectiveRole}
             onShowReceipt={handleShowReceipt}
             onOpenOverdueNotification={() => setIsOverdueModalOpen(true)}
           />
@@ -591,7 +629,7 @@ export default function App() {
           <SantriView
             santriList={santriList}
             pengaturan={pengaturan}
-            userRole={currentRole}
+            userRole={effectiveRole}
             onShowSantriCard={handleShowSantriCard}
             onOpenImport={() => {
               setImportDefaultType('santri');
@@ -604,7 +642,7 @@ export default function App() {
           <KitabView
             kitabList={kitabList}
             pengaturan={pengaturan}
-            userRole={currentRole}
+            userRole={effectiveRole}
             onOpenImport={() => {
               setImportDefaultType('kitab');
               setIsImportModalOpen(true);
@@ -618,7 +656,7 @@ export default function App() {
             kitabList={kitabList}
             peminjamanList={peminjamanList}
             pengaturan={pengaturan}
-            userRole={currentRole}
+            userRole={effectiveRole}
             onOpenOverdueNotification={() => setIsOverdueModalOpen(true)}
           />
         )}
@@ -626,7 +664,7 @@ export default function App() {
         {activeTab === 'pengaturan' && (
           <PengaturanView
             pengaturan={pengaturan}
-            userRole={currentRole}
+            userRole={effectiveRole}
             onUpdatePengaturan={(newS) => setPengaturan(newS)}
             onRefreshAllData={refreshAllState}
           />
