@@ -45,11 +45,7 @@ export const SantriCardModal: React.FC<SantriCardModalProps> = ({
 
   const renderCardContent = () => (
     <div
-      className="w-full max-w-[480px] min-h-[215px] sm:aspect-[1.586/1] bg-white rounded-2xl shadow-xl border border-stone-300 relative overflow-hidden p-3.5 sm:p-5 flex flex-col justify-between gap-2.5 text-stone-800 select-none mx-auto"
-      style={{
-        backgroundImage: 'radial-gradient(#065f460d 1.5px, transparent 1.5px)',
-        backgroundSize: '16px 16px',
-      }}
+      className="w-full max-w-[480px] min-h-[215px] sm:aspect-[1.586/1] bg-gradient-to-br from-white via-emerald-50/35 to-amber-50/55 rounded-2xl shadow-xl border border-emerald-200/80 relative overflow-hidden p-3.5 sm:p-5 flex flex-col justify-between gap-2.5 text-stone-800 select-none mx-auto"
     >
       {/* Header: Logo, Madrasah Title */}
       <div className="flex items-center gap-2.5 sm:gap-3 border-b-2 border-emerald-600/30 pb-2">
