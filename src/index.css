@@ -163,6 +163,30 @@
   #papan-pengumuman-printable tr {
     page-break-inside: avoid !important;
   }
+
+  #book-label-printable {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 auto !important;
+    padding: 4mm !important;
+    color: #000000 !important;
+    background: #ffffff !important;
+  }
+
+  #book-label-printable .book-label-grid {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+    gap: 6mm !important;
+  }
+
+  #book-label-printable .book-label-card {
+    width: 64mm !important;
+    box-shadow: none !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    border-color: #111827 !important;
+  }
 }
 
 @media screen {

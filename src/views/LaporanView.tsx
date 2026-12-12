@@ -239,7 +239,7 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
                     <div>
                       <h4 className="font-bold text-xs text-stone-900">{item.nama}</h4>
                       <p className="text-[10px] text-stone-500">
-                        {item.jilid} • {item.cetakan}
+                        {[item.jilid, item.cetakan].filter(Boolean).join(' • ')}
                       </p>
                     </div>
                   </div>

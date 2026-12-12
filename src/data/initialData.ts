@@ -5,7 +5,7 @@ export const DEFAULT_LOGO_URL = '/logo.png';
 export const DEFAULT_PENGATURAN: PengaturanMadrasah = {
   namaMadrasah: 'MAKTABAH LBM MHMTQ',
   subJudul: 'Sistem Sirkulasi Peminjaman Kitab Salaf',
-  pesantren: 'Pondok Pesantren Hidayatul Mubtadi-ien',
+  pesantren: 'Pondok Pesantren Hidayatul Mubtadiat Fi Tahfidzi Wal Qiroat',
   alamat: 'Kediri, Jawa Timur',
   telepon: '-',
   namaPetugas: 'Kepala Maktabah',

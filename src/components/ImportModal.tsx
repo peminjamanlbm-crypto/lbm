@@ -100,9 +100,12 @@ export const ImportModal: React.FC<ImportModalProps> = ({
         const nama = String(row['Nama Kitab'] || row['Nama'] || row['Judul'] || row['nama'] || 'Kitab Baru').trim();
         const namaArab = String(row['Nama Arab'] || row['Arab'] || '').trim();
         const jilid = String(row['Jilid'] || row['jilid'] || 'Jilid 1').trim();
-        const cetakan = String(row['Cetakan'] || row['Penerbit'] || row['cetakan'] || 'Darul Kutub Ilmiyah').trim();
+        const cetakan = String(row['Cetakan'] ?? row['Penerbit'] ?? row['cetakan'] ?? '').trim();
         const kategori = String(row['Kategori'] || row['kategori'] || 'Fiqih').trim();
-        const totalStok = Number(row['Total Stok'] || row['Stok'] || row['stok'] || 10);
+        const rawStok = row['Total Stok'] ?? row['Stok'] ?? row['stok'];
+        const parsedStok =
+          rawStok === '' || rawStok === undefined || rawStok === null ? NaN : Number(rawStok);
+        const totalStok = Number.isFinite(parsedStok) && parsedStok >= 0 ? parsedStok : 10;
         const rak = String(row['Rak'] || row['Lokasi'] || row['rak'] || 'Rak Umum').trim();
 
         return {

@@ -273,9 +273,16 @@ export const getPengaturan = (): PengaturanMadrasah => {
     const data = localStorage.getItem(key);
     if (data) {
       const parsed = JSON.parse(data);
-      // Migrate the old default institution name that may still be saved on this device
+      let migrated = false;
       if (parsed.namaMadrasah === 'MAKTABAH MADRASAH SALAFIYAH') {
         parsed.namaMadrasah = DEFAULT_PENGATURAN.namaMadrasah;
+        migrated = true;
+      }
+      if (parsed.pesantren === 'Pondok Pesantren Hidayatul Mubtadi-ien') {
+        parsed.pesantren = DEFAULT_PENGATURAN.pesantren;
+        migrated = true;
+      }
+      if (migrated) {
         localStorage.setItem(key, JSON.stringify(parsed));
       }
       return {
@@ -294,11 +301,15 @@ export const getPengaturan = (): PengaturanMadrasah => {
 
 export const savePengaturan = (pengaturan: PengaturanMadrasah, fromRemote: boolean = false) => {
   const wsId = getActiveWorkspaceId();
-  localStorage.setItem(scopedKey(STORAGE_KEYS.PENGATURAN, wsId), JSON.stringify(pengaturan));
+  const normalized: PengaturanMadrasah =
+    pengaturan.pesantren === 'Pondok Pesantren Hidayatul Mubtadi-ien'
+      ? { ...pengaturan, pesantren: DEFAULT_PENGATURAN.pesantren }
+      : pengaturan;
+  localStorage.setItem(scopedKey(STORAGE_KEYS.PENGATURAN, wsId), JSON.stringify(normalized));
   notifySubscribers();
   if (!fromRemote) {
     recordOutboxChange('pengaturan', [], wsId);
-    runCloudSyncHooks('pengaturan', pengaturan);
+    runCloudSyncHooks('pengaturan', normalized);
   }
 };
 
@@ -916,9 +927,9 @@ export const downloadKitabTemplate = () => {
       'Nama Kitab': 'Fathul Qorib Al-Mujib',
       'Nama Arab': 'فتح القريب المجيب',
       Jilid: 'Jilid 1',
-      Cetakan: 'Darul Kutub Ilmiyah',
+      Cetakan: '',
       Kategori: 'Fiqih',
-      'Total Stok': 10,
+      Stok: 10,
       Rak: 'Rak A-01',
     },
     {
@@ -926,9 +937,9 @@ export const downloadKitabTemplate = () => {
       'Nama Kitab': "Fathul Mu'in",
       'Nama Arab': 'فتح المعين',
       Jilid: 'Jilid 1',
-      Cetakan: 'Al-Hidayah',
+      Cetakan: '',
       Kategori: 'Fiqih',
-      'Total Stok': 8,
+      Stok: 8,
       Rak: 'Rak A-02',
     },
   ];

@@ -530,14 +530,14 @@ export const KasirView: React.FC<KasirViewProps> = ({
                                 isOutOfStock ? 'text-red-600' : 'text-stone-500'
                               }`}
                             >
-                              Stok: {kitab.stokTersedia}/{kitab.totalStok}
+                              Stok: {kitab.stokTersedia}
                             </span>
                           </div>
                           <h4 className="font-bold text-xs text-stone-900 mt-1 line-clamp-1">
                             {kitab.nama}
                           </h4>
                           <p className="text-[10px] text-stone-500">
-                            {kitab.jilid} • {kitab.cetakan}
+                            {[kitab.jilid, kitab.cetakan].filter(Boolean).join(' • ')}
                           </p>
                         </div>
 
@@ -615,7 +615,9 @@ export const KasirView: React.FC<KasirViewProps> = ({
                             <h4 className="font-bold text-xs text-stone-900">{kitab.nama}</h4>
                           </div>
                           <p className="text-[10px] text-stone-500 pl-4">
-                            {kitab.jilid} • {kitab.cetakan} • <span className="font-mono">{kitab.kode}</span>
+                            {[kitab.jilid, kitab.cetakan].filter(Boolean).join(' • ')}
+                            {[kitab.jilid, kitab.cetakan].some(Boolean) ? ' • ' : ''}
+                            <span className="font-mono">{kitab.kode}</span>
                           </p>
                         </div>
                         <button

@@ -155,7 +155,7 @@ function sanitizeKitab(k: Kitab, ownerUid: string): Record<string, unknown> {
     kode: safeStr(k.kode, 64, 'KTB'),
     nama: safeStr(k.nama, 200, 'Kitab'),
     jilid: safeStr(k.jilid, 64, '-'),
-    cetakan: safeStr(k.cetakan, 120, '-'),
+    cetakan: safeStr(k.cetakan, 120, ''),
     kategori: safeStr(k.kategori, 80, 'Umum'),
     totalStok: Math.max(0, Number(k.totalStok) || 0),
     stokTersedia: Math.max(0, Number(k.stokTersedia) || 0),
@@ -205,7 +205,7 @@ function sanitizePeminjaman(p: Peminjaman, ownerUid: string): Record<string, unk
 function sanitizePengaturan(cfg: PengaturanMadrasah, ownerUid: string): Record<string, unknown> {
   const out: Record<string, unknown> = {
     namaMadrasah: safeStr(cfg.namaMadrasah, 160, 'MAKTABAH LBM MHMTQ'),
-    pesantren: safeStr(cfg.pesantren, 160, 'Pondok Pesantren'),
+    pesantren: safeStr(cfg.pesantren, 160, 'Pondok Pesantren Hidayatul Mubtadiat Fi Tahfidzi Wal Qiroat'),
     lamaPinjamHari: Math.min(365, Math.max(1, Number(cfg.lamaPinjamHari) || 7)),
     maxPinjamBuku: Math.min(50, Math.max(1, Number(cfg.maxPinjamBuku) || 3)),
     dendaPerHari: Math.max(0, Number(cfg.dendaPerHari) || 0),

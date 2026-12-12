@@ -139,7 +139,7 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({
                 <span className="text-[9px] text-stone-700">[{kitab.kode}]</span>
               </div>
               <div className="text-[9px] text-stone-600 pl-3">
-                {kitab.jilid} • {kitab.cetakan}
+                {[kitab.jilid, kitab.cetakan].filter(Boolean).join(' • ')}
               </div>
             </div>
           ))}

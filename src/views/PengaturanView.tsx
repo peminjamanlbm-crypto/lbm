@@ -320,7 +320,7 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
     const confirmed = await askConfirm({
       title: 'Reset Seluruh Database?',
       message:
-        'Seluruh data akan diganti dengan data contoh awal Pondok Pesantren Lirboyo. Semua data santri, kitab, dan peminjaman yang Anda tambahkan akan hilang dan tidak dapat dikembalikan.',
+        'Seluruh data akan diganti dengan data contoh awal Pondok Pesantren Hidayatul Mubtadiat Fi Tahfidzi Wal Qiroat. Semua data santri, kitab, dan peminjaman yang Anda tambahkan akan hilang dan tidak dapat dikembalikan.',
       confirmLabel: 'Ya, Reset Database',
       cancelLabel: 'Batal, Aman',
     });

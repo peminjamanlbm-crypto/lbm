@@ -43,6 +43,7 @@ export const KitabView: React.FC<KitabViewProps> = ({
   // Label printing state
   const [selectedLabelKitab, setSelectedLabelKitab] = useState<Kitab | null>(null);
   const [labelQrUrl, setLabelQrUrl] = useState<string>('');
+  const [labelQuantity, setLabelQuantity] = useState<number>(1);
 
   // Sorting state
   type KitabSortField = 'kode' | 'nama' | 'jilid' | 'cetakan' | 'kategori' | 'stokTersedia' | 'rak';
@@ -80,7 +81,7 @@ export const KitabView: React.FC<KitabViewProps> = ({
   const [formNama, setFormNama] = useState('');
   const [formNamaArab, setFormNamaArab] = useState('');
   const [formJilid, setFormJilid] = useState('Jilid 1');
-  const [formCetakan, setFormCetakan] = useState('Darul Kutub Ilmiyah');
+  const [formCetakan, setFormCetakan] = useState('');
   const [formKategori, setFormKategori] = useState('Fiqih');
   const [formTotalStok, setFormTotalStok] = useState(10);
   const [formRak, setFormRak] = useState('Rak A-01');
@@ -91,7 +92,7 @@ export const KitabView: React.FC<KitabViewProps> = ({
     setFormNama('');
     setFormNamaArab('');
     setFormJilid('Jilid 1');
-    setFormCetakan('Darul Kutub Ilmiyah Beirut');
+    setFormCetakan('');
     setFormKategori('Fiqih');
     setFormTotalStok(10);
     setFormRak('Rak A-01');
@@ -182,12 +183,33 @@ export const KitabView: React.FC<KitabViewProps> = ({
   };
 
   const handleOpenPrintLabel = (kitab: Kitab) => {
+    setLabelQrUrl('');
+    setLabelQuantity(1);
     setSelectedLabelKitab(kitab);
-    QRCode.toDataURL(kitab.kode, { width: 140, margin: 1 }, (err, url) => {
-      if (!err && url) {
+  };
+
+  useEffect(() => {
+    if (!selectedLabelKitab) {
+      setLabelQrUrl('');
+      return;
+    }
+
+    let cancelled = false;
+    QRCode.toDataURL(selectedLabelKitab.kode, { width: 240, margin: 1, errorCorrectionLevel: 'M' }, (err, url) => {
+      if (!cancelled && !err && url) {
         setLabelQrUrl(url);
       }
     });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedLabelKitab]);
+
+  const handlePrintLabel = () => {
+    if (!selectedLabelKitab || !labelQrUrl) return;
+    sound.playBeep();
+    window.print();
   };
 
   const sortedKitab = React.useMemo(() => {
@@ -245,8 +267,40 @@ export const KitabView: React.FC<KitabViewProps> = ({
     tableTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const renderLabelCard = (kitab: Kitab, key?: number) => {
+    const metaText = [kitab.jilid, kitab.cetakan].filter(Boolean).join(' • ');
+    return (
+      <div
+        key={key}
+        className="book-label-card w-64 bg-white p-4 rounded-xl border-2 border-dashed border-stone-400 text-center shadow-md text-stone-900"
+      >
+        <span className="text-[10px] font-bold tracking-wider text-emerald-900 uppercase block">
+          {pengaturan.namaMadrasah}
+        </span>
+        <h4 className="font-extrabold text-xs mt-1 leading-snug">{kitab.nama}</h4>
+        {metaText && <p className="text-[10px] text-stone-500 mt-0.5">{metaText}</p>}
+
+        {labelQrUrl ? (
+          <div className="my-2 flex justify-center">
+            <img src={labelQrUrl} alt={`QR ${kitab.kode}`} className="w-24 h-24 border border-stone-300 p-1 bg-white" />
+          </div>
+        ) : (
+          <div className="my-2 h-24 flex items-center justify-center text-[10px] text-stone-400">
+            Menyiapkan QR...
+          </div>
+        )}
+
+        <div className="font-mono text-sm font-black text-emerald-800 tracking-wider">
+          [{kitab.kode}]
+        </div>
+        {kitab.rak && <div className="text-[9px] text-stone-500 mt-1">{kitab.rak}</div>}
+      </div>
+    );
+  };
+
   return (
-    <div className="space-y-6">
+    <>
+      <div className={selectedLabelKitab ? 'space-y-6 no-print' : 'space-y-6'}>
       {/* Top Banner */}
       <div className="glass-card p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -374,7 +428,7 @@ export const KitabView: React.FC<KitabViewProps> = ({
                   className="py-3.5 px-4 text-center cursor-pointer hover:bg-stone-100 transition group"
                 >
                   <div className="flex items-center justify-center gap-1.5">
-                    <span>Stok (Tersedia / Total)</span>
+                    <span>Stok</span>
                     {renderSortIndicator('stokTersedia')}
                   </div>
                 </th>
@@ -434,7 +488,7 @@ export const KitabView: React.FC<KitabViewProps> = ({
                               : 'bg-red-100 text-red-800'
                           }`}
                         >
-                          {kitab.stokTersedia} / {kitab.totalStok}
+                          {kitab.stokTersedia}
                         </span>
                       </td>
 
@@ -483,6 +537,7 @@ export const KitabView: React.FC<KitabViewProps> = ({
           onPageSizeChange={setPageSize}
           itemLabel="kitab"
         />
+      </div>
       </div>
 
       {/* Add / Edit Kitab Modal */}
@@ -556,13 +611,14 @@ export const KitabView: React.FC<KitabViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-stone-700 mb-1">Cetakan / Penerbit *</label>
+                  <label className="block text-xs font-bold text-stone-700 mb-1">
+                    Cetakan / Penerbit (Opsional)
+                  </label>
                   <input
                     type="text"
-                    required
                     value={formCetakan}
                     onChange={(e) => setFormCetakan(e.target.value)}
-                    placeholder="Contoh: Darul Kutub Ilmiyah Beirut"
+                    placeholder="Kosongkan jika tidak perlu (opsional)"
                     className="w-full px-3.5 py-2 text-xs border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-stone-50"
                   />
                 </div>
@@ -588,13 +644,13 @@ export const KitabView: React.FC<KitabViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-stone-700 mb-1">Total Stok Kitab *</label>
+                  <label className="block text-xs font-bold text-stone-700 mb-1">Jumlah Stok *</label>
                   <input
                     type="number"
-                    min="1"
+                    min="0"
                     required
                     value={formTotalStok}
-                    onChange={(e) => setFormTotalStok(Number(e.target.value))}
+                    onChange={(e) => setFormTotalStok(Math.max(0, Number(e.target.value)))}
                     className="w-full px-3.5 py-2 text-xs border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-stone-50"
                   />
                 </div>
@@ -631,7 +687,7 @@ export const KitabView: React.FC<KitabViewProps> = ({
         </div>
       )}
 
-      {/* Print Barcode / QR Label Modal */}
+      {/* Print Barcode / QR Label Modal (Screen Preview) */}
       {selectedLabelKitab && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto no-print">
           <div className="w-full max-w-sm rounded-2xl bg-white shadow-2xl border border-stone-200 overflow-hidden flex flex-col">
@@ -646,29 +702,29 @@ export const KitabView: React.FC<KitabViewProps> = ({
             </div>
 
             <div className="p-6 bg-stone-100 flex flex-col items-center justify-center">
-              {/* Printable Book Label Badge */}
-              <div
-                id="book-label-printable"
-                className="w-64 bg-white p-4 rounded-xl border-2 border-dashed border-stone-400 text-center shadow-md text-stone-900"
-              >
-                <span className="text-[10px] font-bold tracking-wider text-emerald-900 uppercase block">
-                  {pengaturan.namaMadrasah}
-                </span>
-                <h4 className="font-extrabold text-xs mt-1 leading-snug">{selectedLabelKitab.nama}</h4>
-                <p className="text-[10px] text-stone-500">
-                  {selectedLabelKitab.jilid} • {selectedLabelKitab.cetakan}
-                </p>
+              {renderLabelCard(selectedLabelKitab)}
 
-                {labelQrUrl && (
-                  <div className="my-2 flex justify-center">
-                    <img src={labelQrUrl} alt="QR Kode Kitab" className="w-24 h-24 border p-1" />
-                  </div>
-                )}
-
-                <div className="font-mono text-sm font-black text-emerald-800 tracking-wider">
-                  [{selectedLabelKitab.kode}]
+              <div className="mt-4 w-full max-w-64 flex items-center justify-between gap-3 bg-white px-3.5 py-2 rounded-xl border border-stone-200">
+                <span className="text-xs font-semibold text-stone-700">Jumlah Cetak</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setLabelQuantity((q) => Math.max(1, q - 1))}
+                    className="w-7 h-7 rounded-lg border border-stone-300 bg-stone-50 hover:bg-stone-100 font-bold text-sm text-stone-700 cursor-pointer"
+                  >
+                    -
+                  </button>
+                  <span className="w-7 text-center text-xs font-bold tabular-nums text-stone-900">
+                    {labelQuantity}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setLabelQuantity((q) => Math.min(30, q + 1))}
+                    className="w-7 h-7 rounded-lg border border-stone-300 bg-stone-50 hover:bg-stone-100 font-bold text-sm text-stone-700 cursor-pointer"
+                  >
+                    +
+                  </button>
                 </div>
-                <div className="text-[9px] text-stone-400 mt-1">{selectedLabelKitab.rak}</div>
               </div>
 
               <p className="text-[11px] text-stone-500 mt-3 text-center">
@@ -684,8 +740,9 @@ export const KitabView: React.FC<KitabViewProps> = ({
                 Tutup
               </button>
               <button
-                onClick={() => window.print()}
-                className="flex-1 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-xs font-bold text-white shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
+                onClick={handlePrintLabel}
+                disabled={!labelQrUrl}
+                className="flex-1 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 text-xs font-bold text-white shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>Cetak Label</span>
@@ -694,6 +751,15 @@ export const KitabView: React.FC<KitabViewProps> = ({
           </div>
         </div>
       )}
-    </div>
+
+      {/* Dedicated Printable QR Label Output (outside .no-print modal overlay) */}
+      {selectedLabelKitab && (
+        <div id="book-label-printable" className="print-only">
+          <div className="book-label-grid">
+            {Array.from({ length: labelQuantity }, (_, idx) => renderLabelCard(selectedLabelKitab, idx))}
+          </div>
+        </div>
+      )}
+    </>
   );
 };

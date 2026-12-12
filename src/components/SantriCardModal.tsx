@@ -135,9 +135,9 @@ export const SantriCardModal: React.FC<SantriCardModalProps> = ({
       </div>
 
       {/* Footer: Security & Watermark */}
-      <div className="border-t border-dashed border-stone-300 pt-1.5 flex items-center justify-between text-[8px] text-stone-400">
-        <span>Kartu Sah Peminjaman Maktabah</span>
-        <span className="font-mono">Pondok Pesantren Salafiyah</span>
+      <div className="border-t border-dashed border-stone-300 pt-1.5 flex items-center justify-between gap-2 text-[8px] text-stone-400">
+        <span className="shrink-0">Kartu Sah Maktabah</span>
+        <span className="font-mono truncate">{pengaturan.pesantren}</span>
       </div>
     </div>
   );

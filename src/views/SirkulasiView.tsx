@@ -271,9 +271,11 @@ export const SirkulasiView: React.FC<SirkulasiViewProps> = ({
                           {item.kitabList.map((k, i) => (
                             <div key={i} className="text-stone-800">
                               <span className="font-semibold">{k.nama}</span>{' '}
-                              <span className="text-[10px] text-stone-500">
-                                ({k.jilid} • {k.cetakan})
-                              </span>
+                              {[k.jilid, k.cetakan].filter(Boolean).length > 0 && (
+                                <span className="text-[10px] text-stone-500">
+                                  ({[k.jilid, k.cetakan].filter(Boolean).join(' • ')})
+                                </span>
+                              )}
                             </div>
                           ))}
                         </div>

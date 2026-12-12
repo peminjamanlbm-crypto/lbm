@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "LBM MHMTQ - Peminjaman Kitab",
+  "name": "MAKTABAH LBM MHMTQ - Peminjaman Kitab",
   "short_name": "LBM MHMTQ",
-  "description": "Sistem Peminjaman Kitab LBM MHMTQ Offline-First Realtime",
+  "description": "MAKTABAH LBM MHMTQ · Pondok Pesantren Hidayatul Mubtadiat Fi Tahfidzi Wal Qiroat",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
